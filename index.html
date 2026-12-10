@@ -66,7 +66,7 @@ function publicUser(){return {id:state.localPeerId||state.peer?.peerId||'me',nam
 function status(text,online=false){$('topStatus').textContent=text;$('sideStatus').textContent=text;$('topDot').classList.toggle('online',online);$('sideDot').classList.toggle('online',online)}
 function updateConnectionStatus(){const joined=state.peer?.state==='joined';const count=[...state.connections.values()].filter(c=>c.readyState==='open').length;status(joined?'Connected · '+count+' peer'+(count===1?'':'s'):state.peer?.state==='reconnecting'?'Reconnecting…':'Connecting…',joined)}
 function renderPeople(){const users=[...state.users.values()];const me=publicUser();if(!users.some(u=>u.id===me.id))users.unshift(me);$('peopleCount').textContent=users.length;$('people').innerHTML=users.map(u=>'<div class="person">'+avatarHTML(u)+'<div style="min-width:0"><div class="person-name">'+esc(u.name)+(u.id===me.id?' (you)':'')+'</div><div class="person-state">'+(u.id===me.id?'You':'Peer to peer')+'</div></div></div>').join('');updateConnectionStatus()}
-function showConnectionSettings(){ $('meteredKey').value=state.apiKey; $('connectionModal').classList.add('show') }
+function showConnectionSettings(){ $('meteredKey').value=state.apiKey; $('cancelConnection').style.display=state.apiKey?'inline-block':'none'; $('connectionModal').classList.add('show') }
 function hideConnectionSettings(){ $('connectionModal').classList.remove('show') }
 $('networkBtn').onclick=showConnectionSettings;
 $('cancelConnection').onclick=hideConnectionSettings;
