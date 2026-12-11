@@ -99,6 +99,7 @@ function act(g,pid,a){
  }
  if(a.type==='pass'){
   if(!u.drawn&&hand.length<15)return false;
+  u.extraTurn=false;
   u.lastAction=(g.players.find(p=>p.id===pid)?.name||'Player')+' ended the turn after drawing.';
   next(u);return true;
  }
@@ -158,7 +159,7 @@ function act(g,pid,a){
   u.notice=name+' played Extra Turn and may immediately play one more card.';
   u.deadline=Date.now()+30000;u.drawn=null;
  }else if(!bonusTurn)next(u);else{u.deadline=Date.now()+30000;u.drawn=null;}
- if(hand.length===0&&card.v!=='swap'&&card.v!=='shuffle'&&card.v!=='recycle'&&card.v!=='extra')setWinner(g,pid);
+ if(hand.length===0&&card.v!=='swap'&&card.v!=='shuffle')setWinner(g,pid);
  else if(card.v==='swap'||card.v==='shuffle')finishIfEmpty(g,pid);
  if(g.status!=='finished'){
   const newlyUno=g.players.filter(p=>u.hands[p.id]?.length===1&&beforeCounts[p.id]!==1);
@@ -170,6 +171,7 @@ function tick(g,onChange){
  const u=g.uno;if(!u||g.status!=='playing'||Date.now()<u.deadline)return;
  const p=g.players[u.turn];if(!p)return;
  if(u.pendingUno)u.pendingUno=null;
+ u.extraTurn=false;
  const got=u.hands[p.id].length<15?drawOneFor(u,p.id,1):0;
  u.notice=(p.name||'Player')+' ran out of time. '+(got?'Drew one card and was skipped.':'Was skipped at the 15-card limit.');
  u.lastAction=u.notice;next(u);onChange();
