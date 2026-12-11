@@ -156,7 +156,6 @@
 #gameDock .uno-menu[open]>summary:after{content:'−'}
 #gameDock .uno-menu>summary span{margin-left:auto;color:#9da8bb;font-size:11px;font-weight:500;letter-spacing:0;text-align:right}
 #gameDock .uno-menu-content{padding:0 16px 16px}
-#gameDock .uno-menu-note{font-size:12px;color:#aeb8c9;margin:0 0 8px}
 #gameDock .uno-guide-group{margin:14px 0 20px}
 #gameDock .uno-guide-group h4{font-size:12px;letter-spacing:.09em;color:#aeb9d0;margin:0 0 9px}
 #gameDock .uno-guide-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
@@ -328,13 +327,5 @@ init();window.addEventListener('beforeunload',()=>{try{if(state.game?.hostId===s
 #gameDock .uno-app:fullscreen .uno-hand{justify-content:center;min-height:160px}
 @media(max-width:650px){#gameDock .uno-fullscreen span{display:none}#gameDock .uno-center{grid-template-columns:1fr 1fr;gap:9px}#gameDock .uno-turn-info{grid-column:1/-1;grid-row:2}#gameDock .uno-app:fullscreen .uno-card{width:58px;height:86px}#gameDock .uno-app:fullscreen .uno-card-button .uno-card{width:48px;height:72px}}
 
-#gameDock .uno-pack-settings{margin:18px 0;padding:16px;border:1px solid #ffffff20;border-radius:16px;background:#11141c}
-#gameDock .uno-pack-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid #ffffff14}
-#gameDock .uno-pack-row p{margin:4px 0 0;color:#aeb4c3;font-size:12px;line-height:1.45}
-#gameDock .uno-pack-toggle{min-width:66px;border:1px solid #ffffff30;border-radius:10px;padding:9px 12px;background:#292d38;color:#fff;font-weight:800}
-#gameDock .uno-pack-toggle.on{background:#287c5a;border-color:#43c891}
-#gameDock .uno-pack-toggle:disabled{opacity:.7;cursor:default}
 #gameDock .uno-color-choice{background:var(--choice-color);color:#111;border:2px solid #ffffff70}
-#gameDock .uno-mode-chip{display:inline-flex;padding:5px 10px;border-radius:999px;background:#ffffff16;color:#d5d8e4;font-size:10px;font-weight:900;letter-spacing:.08em}
-#gameDock .uno-mode-chip.negative{background:#8b263b;color:#fff}
 </style>
