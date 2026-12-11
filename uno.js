@@ -24,8 +24,8 @@ function makeDeck(playerCount=2,packs={}){
  for(let i=0;i<3;i++)d.push({id:uid(),c:'wild',v:'shuffle'});
  if(packs.negative)d.push({id:uid(),c:'special',v:'negative'});
  if(packs.plusOneAll)d.push({id:uid(),c:'wild',v:'plusone'});
- const pack=d.slice();
- while(d.length<playerCount*7+35)d.push(...pack.map(c=>({...c,id:uid()})));
+ const repeatable=d.filter(c=>!['negative','plusone'].includes(c.v));
+ while(d.length<playerCount*7+35)d.push(...repeatable.map(c=>({...c,id:uid()})));
  return pickShuffle(d);
 }
 function recycle(u){
@@ -76,7 +76,7 @@ function start(g){
  const deck=makeDeck(g.players.length,packs),hands={};
  g.players.forEach(p=>hands[p.id]=deck.splice(0,7));
  let first=deck.shift();
- while(first&&(first.c==='wild'||['skip','reverse','draw2'].includes(first.v))){deck.push(first);first=deck.shift()}
+ while(first&&(first.c==='wild'||first.v==='negative'||['skip','reverse','draw2'].includes(first.v))){deck.push(first);first=deck.shift()}
  g.uno={
   deck,discard:[first],hands,playerIds:g.players.map(p=>p.id),turn:0,direction:1,color:first.c,
   deadline:Date.now()+30000,drawn:null,extraTurn:false,negativeMode:false,notice:'Game started. Match the top card by color, number or symbol.',
@@ -103,8 +103,8 @@ function act(g,pid,a){
  if(g.players[u.turn]?.id!==pid)return false;
  if(a.type==='draw'){
   if(u.drawn||hand.length>=15)return false;
-  const got=drawOneFor(u,pid,1);
-  u.drawn=got?hand[hand.length-1].id:'none';
+  const before=hand.length;const got=drawOneFor(u,pid,1);
+  u.drawn=got?(hand.length>before?hand[hand.length-1].id:'none'):'none';
   u.notice=got?'Drew one card. You may play that card if it matches, or end your turn.':'The hand limit is 15 cards or the draw pile is empty.';
   u.deadline=Date.now()+30000;return true;
  }
@@ -131,14 +131,15 @@ function act(g,pid,a){
  u.drawn=null;u.lastAction=name+' played '+(LABEL[card.v]||card.v)+'.';
  if(card.v==='swap'){
   swapHands(u,pid,a.target);
-  u.notice=name+' swapped their entire hand pile with '+(g.players.find(p=>p.id===a.target)?.name||'a player')+'.';
+  if(u.negativeMode)drawOneFor(u,a.target,2);
+  u.notice=name+' swapped their entire hand pile with '+(g.players.find(p=>p.id===a.target)?.name||'a player')+'.'+(u.negativeMode?' Negative mode gives them two extra cards.':'');
  }else if(card.v==='shuffle'){
-  shuffleHands(u);u.notice='Shuffle Hands! Every hand was collected, shuffled and dealt again.';
+  shuffleHands(u);if(u.negativeMode)drawOneFor(u,pid,2);u.notice='Shuffle Hands! Every hand was collected, shuffled and dealt again.'+(u.negativeMode?' You also receive two extra cards.':'');
  }
  if(card.v==='negative')return false;
  if(card.v==='skip'&&u.negativeMode){u.deadline=Date.now()+30000;u.drawn=null;u.notice='NEGATIVE SKIP! Everyone else is skipped. You play again.';}
  else if(card.v==='skip')next(u,2);
- else if(card.v==='reverse'){u.direction*=-1;next(u,g.players.length===2?2:1)}
+ else if(card.v==='reverse'){u.direction*=-1;next(u,u.negativeMode?2:(g.players.length===2?2:1));if(u.negativeMode)u.notice='NEGATIVE REVERSE! Direction reversed and the next player is skipped.';}
  else if(card.v==='draw2'){
   const targetIndex=(u.turn+u.direction+g.players.length)%g.players.length,target=g.players[targetIndex];
   const penalty=u.negativeMode?4:2;const got=drawOneFor(u,target.id,penalty);u.notice=(target.name||'Player')+' drew '+got+' cards and was skipped.'+(u.negativeMode?' NEGATIVE MODE changed +2 into +4.':'');
@@ -169,12 +170,13 @@ function act(g,pid,a){
  }else if(card.v==='recycle'){
   const count=hand.length;
   u.deck.push(...hand.splice(0));
-  const got=drawOneFor(u,pid,count);
-  u.notice=name+' recycled '+count+' card'+(count===1?'':'s')+' and drew '+got+' new card'+(got===1?'':'s')+'.';
+  const got=drawOneFor(u,pid,count+(u.negativeMode?2:0));
+  u.notice=name+' recycled '+count+' card'+(count===1?'':'s')+' and drew '+got+' new card'+(got===1?'':'s')+'.'+(u.negativeMode?' Negative mode adds two extra cards.':'');
   if(!bonusTurn)next(u);else u.deadline=Date.now()+30000;
  }else if(card.v==='extra'){
   u.extraTurn=true;
-  u.notice=name+' played Extra Turn and may immediately play one more card.';
+  u.notice=name+' played Extra Turn and may immediately play one more card.'+(u.negativeMode?' Negative mode also skips the next player.':'');
+  if(u.negativeMode)u.turn=(u.turn+u.direction+g.players.length)%g.players.length;
   u.deadline=Date.now()+30000;u.drawn=null;
  }else if(!bonusTurn)next(u);else{u.deadline=Date.now()+30000;u.drawn=null;}
  if(hand.length===0&&card.v!=='swap'&&card.v!=='shuffle')setWinner(g,pid);
