@@ -178,8 +178,8 @@ function act(g,pid,a){
  }else if(card.v==='extra'){
   u.extraTurn=true;
   u.notice=name+' played Extra Turn and may immediately play one more card.'+(u.negativeMode?' Negative mode also skips the next player.':'');
-  if(u.negativeMode)u.notice+=' The next player is skipped, and you keep your extra turn.';
-  u.deadline=Date.now()+30000;u.drawn=null;
+  if(u.negativeMode){u.notice+=' The next player is skipped, and you keep your extra turn.';next(u,2);}
+  else{u.deadline=Date.now()+30000;u.drawn=null;}
  }else if(!bonusTurn)next(u);else{u.deadline=Date.now()+30000;u.drawn=null;}
  if(hand.length===0&&card.v!=='swap'&&card.v!=='shuffle')setWinner(g,pid);
  else if(card.v==='swap'||card.v==='shuffle')finishIfEmpty(g,pid);
