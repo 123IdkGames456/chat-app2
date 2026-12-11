@@ -13,7 +13,7 @@ function render(g,myId){
   body='<div class="gp-prompt"><small>YOUR DRAWING PROMPT</small><strong>'+esc(x.prompt)+'</strong><div class="gp-clock" data-gp-deadline="'+x.drawEnds+'">'+Math.max(0,Math.ceil((x.drawEnds-Date.now())/1000))+'s left</div></div>';
   if(isWriter)body+='<div class="gp-wait"><div class="gp-big">👀 Everyone is drawing!</div><p>You wrote the prompt, so wait for the drawings to come in.</p><b>'+count+' / '+needed+' submitted</b></div>';
   else if(submitted)body+='<div class="gp-wait"><div class="gp-big">✅ Drawing submitted</div><p>Waiting for the others or the timer to finish.</p><b>'+count+' / '+needed+' submitted</b></div>';
-  else body+='<div class="gp-canvas-wrap"><canvas id="gpCanvas" width="800" height="480"></canvas><div class="gp-tools"><button class="game-btn" data-garlic-clear>Clear</button><span>Draw with your mouse or finger</span><button class="game-btn primary" data-garlic-done>I'm done ✓</button></div></div>';
+  else body+='<div class="gp-canvas-wrap"><canvas id="gpCanvas" width="800" height="480"></canvas><div class="gp-tools"><button class="game-btn" data-garlic-clear>Clear</button><span>Draw with your mouse or finger</span><button class="game-btn primary" data-garlic-done>I am done ✓</button></div></div>';
  }else if(x.stage==='voting'){
   if(isWriter){
    body='<div class="gp-wait"><div class="gp-big">🏆 Pick the best drawing</div><p>Choose your favourite. You are the judge this round.</p></div><div class="gp-gallery">'+Object.entries(x.drawings||{}).map(([id,d],i)=>'<button class="gp-art" data-garlic-vote="'+esc(id)+'"><img src="'+d.image+'"><b>Drawing '+(i+1)+' · '+esc(g.players.find(p=>p.id===id)?.name||'Player')+'</b><span>Choose this one</span></button>').join('')+'</div>';
