@@ -128,8 +128,21 @@ function act(g,pid,a){
   const got=drawOneFor(u,target.id,2);u.notice=(target.name||'Player')+' drew '+got+' cards and was skipped.';
   next(u,2);
  }else if(card.v==='draw4'){
-  const targetIndex=(u.turn+u.direction+g.players.length)%g.players.length,target=g.players[targetIndex];
-  const got=drawOneFor(u,target.id,4);u.notice=(target.name||'Player')+' drew '+got+' cards and was skipped.';
+  const targetIndex=(u.turn+u.direction+u.playerIds.length)%u.playerIds.length;
+  const targetId=u.playerIds[targetIndex];
+  const target=g.players.find(p=>p.id===targetId);
+  const targetHand=u.hands[targetId];
+  let got=0;
+  if(targetHand){
+   for(let i=0;i<4&&targetHand.length<15;i++){
+    const drawn=drawOneFor(u,targetId,1);
+    if(!drawn)break;
+    got+=drawn;
+   }
+  }
+  const blocked=4-got;
+  u.notice=(target?.name||'Next player')+' drew '+got+' of 4 cards'+(blocked?' ('+blocked+' blocked by the 15-card limit or empty deck)':'')+' and was skipped.';
+  u.lastAction=name+' played Wild Draw Four. '+u.notice;
   next(u,2);
  }else next(u);
  if(hand.length===0&&card.v!=='swap'&&card.v!=='shuffle')setWinner(g,pid);
