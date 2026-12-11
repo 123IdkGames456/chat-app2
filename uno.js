@@ -6,7 +6,7 @@ const COLORS_HEX={red:'#ed4b50',yellow:'#f4c542',green:'#28b879',blue:'#3988e8'}
 let timer=null,lastTick=0;
 const rand=a=>a[Math.floor(Math.random()*a.length)];
 const uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
-function makeDeck(){
+function makeDeck(playerCount=2){
  const d=[];
  for(const c of COLORS){
   d.push({id:uid(),c,v:'0'});
@@ -14,7 +14,7 @@ function makeDeck(){
   for(const v of ['skip','reverse','draw2'])for(let k=0;k<2;k++)d.push({id:uid(),c,v});
  }
  for(let i=0;i<4;i++)d.push({id:uid(),c:'wild',v:'wild'},{id:uid(),c:'wild',v:'draw4'},{id:uid(),c:'wild',v:'swap'},{id:uid(),c:'wild',v:'shuffle'});
- return d.sort(()=>Math.random()-.5);
+ while(d.length<playerCount*7+35){const extra=d.map(c=>({...c,id:uid()}));d.push(...extra)}return d.sort(()=>Math.random()-.5);
 }
 function ensureCoverage(u,pid){const h=u.hands[pid];for(const c of COLORS){if(h.some(x=>x.c===c))continue;const ix=h.findIndex(x=>x.c==='wild'||h.filter(y=>y.c===x.c).length>1);const di=u.deck.findIndex(x=>x.c===c);if(ix>=0&&di>=0){const old=h[ix];h[ix]=u.deck.splice(di,1)[0];u.deck.push(old)}}}
 function drawOne(u,g){
@@ -35,7 +35,7 @@ function next(u,steps=1){u.turn=(u.turn+u.direction*steps+u.players.length*steps
 function top(u){return u.discard[u.discard.length-1]}
 function canPlay(card,u){const t=top(u);return card.c==='wild'||card.c===u.color||card.v===t.v}
 function start(g){
- const deck=makeDeck(),hands={};
+ const deck=makeDeck(g.players.length),hands={};
  g.players.forEach(p=>hands[p.id]=deck.splice(0,7));
  let first=deck.shift();while(first&&first.c==='wild'){deck.push(first);first=deck.shift()}
  g.uno={deck,discard:[first],hands,turn:0,direction:1,color:first.c,deadline:Date.now()+30000,drawn:null,notice:'Your turn starts when the host begins.',lastAction:'',winner:null,unoCalled:{}};
