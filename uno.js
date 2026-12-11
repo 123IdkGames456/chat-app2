@@ -126,8 +126,8 @@ function act(g,pid,a){
  }
  if(u.pendingDraw4){
   if(pid!==u.pendingDraw4.targetId)return false;
-  if(a.type==='accept4')return acceptDrawFour(g);
-  if(a.type==='challenge4')return challengeDrawFour(g);
+  if(a.type==='accept4'){if(u.pendingUno&&u.pendingUno.pid!==pid)u.pendingUno=null;return acceptDrawFour(g)}
+  if(a.type==='challenge4'){if(u.pendingUno&&u.pendingUno.pid!==pid)u.pendingUno=null;return challengeDrawFour(g)}
   return false;
  }
  if(g.players[u.turn]?.id!==pid)return false;
