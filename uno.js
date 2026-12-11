@@ -2,8 +2,8 @@
 'use strict';
 const COLORS=['red','yellow','green','blue'];
 const COLOR_HEX={red:'#ee4b59',yellow:'#f2c94c',green:'#27b47d',blue:'#438cf2'};
-const LABEL={skip:'Skip next player',reverse:'Reverse direction',draw2:'Next player draws 2',wild:'Choose a color',draw4:'Choose a color + draw 4',swap:'Switch hands with a player',shuffle:'Shuffle all hands'};
-const SYMBOL={skip:'⊘',reverse:'↻',draw2:'+2',wild:'✦',draw4:'+4',swap:'⇄',shuffle:'⤨'};
+const LABEL={skip:'Skip next player',reverse:'Reverse direction',draw2:'Next player draws 2',wild:'Choose a color',draw4:'Choose a color + draw 4',swap:'Switch hands with a player',shuffle:'Shuffle all hands',recycle:'Recycle your hand',extra:'Play another card'};
+const SYMBOL={skip:'⊘',reverse:'↻',draw2:'+2',wild:'✦',draw4:'+4',swap:'⇄',shuffle:'⤨',recycle:'♻',extra:'⚡'};
 let timer=null,pendingWildCardId=null;
 const uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
 const pickShuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -13,6 +13,7 @@ function makeDeck(playerCount=2){
   d.push({id:uid(),c,v:'0'});
   for(let n=1;n<=9;n++)for(let k=0;k<2;k++)d.push({id:uid(),c,v:String(n)});
   for(const v of ['skip','reverse','draw2'])for(let k=0;k<2;k++)d.push({id:uid(),c,v});
+  d.push({id:uid(),c,v:'recycle'},{id:uid(),c,v:'extra'});
  }
  for(let i=0;i<4;i++)d.push({id:uid(),c:'wild',v:'wild'});
  for(let i=0;i<4;i++)d.push({id:uid(),c:'wild',v:'draw4'});
@@ -67,7 +68,7 @@ function start(g){
  while(first&&(first.c==='wild'||['skip','reverse','draw2'].includes(first.v))){deck.push(first);first=deck.shift()}
  g.uno={
   deck,discard:[first],hands,playerIds:g.players.map(p=>p.id),turn:0,direction:1,color:first.c,
-  deadline:Date.now()+30000,drawn:null,notice:'Game started. Match the top card by color, number or symbol.',
+  deadline:Date.now()+30000,drawn:null,extraTurn:false,notice:'Game started. Match the top card by color, number or symbol.',
   lastAction:'The game has started.',winner:null,unoCalled:{},pendingUno:null
  };
  pendingWildCardId=null;
@@ -111,6 +112,7 @@ function act(g,pid,a){
   if(card.v==='swap'&&(!a.target||a.target===pid||!u.hands[a.target]))return false;
  }else if(a.color!==undefined&&a.color!==null)return false;
  const oldColor=u.color;
+ const bonusTurn=!!u.extraTurn;u.extraTurn=false;
  const name=g.players.find(p=>p.id===pid)?.name||'Player';
  const beforeCounts=Object.fromEntries(g.players.map(p=>[p.id,u.hands[p.id]?.length||0]));
  hand.splice(i,1);u.discard.push(card);u.color=card.c==='wild'?a.color:card.c;
@@ -145,8 +147,18 @@ function act(g,pid,a){
   u.turn=(targetIndex+u.direction+playerCount)%playerCount;
   u.deadline=Date.now()+30000;
   u.drawn=null;
- }else next(u);
- if(hand.length===0&&card.v!=='swap'&&card.v!=='shuffle')setWinner(g,pid);
+ }else if(card.v==='recycle'){
+  const count=hand.length;
+  u.deck.push(...hand.splice(0));
+  const got=drawOneFor(u,pid,count);
+  u.notice=name+' recycled '+count+' card'+(count===1?'':'s')+' and drew '+got+' new card'+(got===1?'':'s')+'.';
+  if(!bonusTurn)next(u);else u.deadline=Date.now()+30000;
+ }else if(card.v==='extra'){
+  u.extraTurn=true;
+  u.notice=name+' played Extra Turn and may immediately play one more card.';
+  u.deadline=Date.now()+30000;u.drawn=null;
+ }else if(!bonusTurn)next(u);else{u.deadline=Date.now()+30000;u.drawn=null;}
+ if(hand.length===0&&card.v!=='swap'&&card.v!=='shuffle'&&card.v!=='recycle'&&card.v!=='extra')setWinner(g,pid);
  else if(card.v==='swap'||card.v==='shuffle')finishIfEmpty(g,pid);
  if(g.status!=='finished'){
   const newlyUno=g.players.filter(p=>u.hands[p.id]?.length===1&&beforeCounts[p.id]!==1);
@@ -164,7 +176,7 @@ function tick(g,onChange){
 }
 function cardHTML(c,small=false){
  const wild=c.c==='wild',label=LABEL[c.v]||c.v,symbol=SYMBOL[c.v]||c.v;
- return '<div class="uno-card '+(wild?'wild':'')+' '+(small?'small':'')+'" title="'+esc(label)+'" aria-label="'+esc(label)+'" style="--card-color:'+(COLOR_HEX[c.c]||'#252535')+'"><span class="card-corner">'+symbol+'</span><b>'+(wild?'✦':symbol)+'</b><span class="card-corner bottom">'+symbol+'</span></div>';
+ return '<div class="uno-card '+(wild?'wild':'')+' card-'+esc(c.v)+' '+(small?'small':'')+'" title="'+esc(label)+'" aria-label="'+esc(label)+'" style="--card-color:'+(COLOR_HEX[c.c]||'#252535')+'"><span class="card-corner">'+symbol+'</span><b>'+(wild?'✦':symbol)+'</b><span class="card-corner bottom">'+symbol+'</span><em class="uno-card-name">'+esc(c.v==='draw4'?'DRAW FOUR':c.v==='extra'?'EXTRA TURN':c.v==='recycle'?'RECYCLE':label.toUpperCase())+'</em></div>';
 }
 function backs(count){
  const n=Math.min(3,count);
@@ -174,7 +186,9 @@ function render(g,me,owner){
  const u=g.uno;
  if(!u){
   const joined=g.players.some(p=>p.id===me),full=g.players.length>=g.maxPlayers;
-  return '<section class="uno-app"><header class="uno-header"><div><span class="uno-overline">CHATAPP2 ARCADE / CARD GAME</span><h2>UNO</h2><p>One card at a time. Last card wins.</p></div><div class="uno-header-count">'+g.players.length+' <small>/ '+g.maxPlayers+' PLAYERS</small></div></header><section class="uno-lobby"><div class="uno-lobby-icon">UNO</div><h3>'+(owner?'Your table is ready':'UNO table lobby')+'</h3><p>'+(owner?(full?'All seats are filled. Start the game when ready.':'Waiting for '+(g.maxPlayers-g.players.length)+' more players to join.'):'Join the table or watch when the game starts.')+'</p><div class="uno-lobby-players">'+g.players.map(p=>'<div class="uno-lobby-player"><span>'+esc((p.name||'?').slice(0,1).toUpperCase())+'</span><b>'+esc(p.name)+'</b>'+(p.id===g.hostId?'<small>HOST</small>':'')+'</div>').join('')+'</div><div class="uno-lobby-actions">'+(!joined&&!full?'<button class="uno-btn primary" id="gameJoin">Join game</button>':'')+(owner?'<button class="uno-btn primary" id="gameStart" '+(!full?'disabled':'')+'>Start UNO</button><button class="uno-btn quiet" id="gameQuit">Close table</button>':'')+'</div></section></section>';
+ const guide=[['0–9','NUMBER','Match the current color or the same number/symbol.'],['skip','SKIP','The next player loses their turn.'],['reverse','REVERSE','Changes the direction of play.'],['draw2','DRAW TWO','The next player draws 2 cards and loses their turn.'],['wild','WILD','Choose any color. No penalty.'],['draw4','WILD DRAW FOUR','Choose a color. The next player automatically draws 4 and loses their turn.'],['swap','SWITCH HANDS','Choose a color and a player. Exchange your entire hands.'],['shuffle','SHUFFLE HANDS','Choose a color. All hands are collected, shuffled and dealt again.'],['recycle','RECYCLE','Put the rest of your hand at the bottom of the draw pile, then draw the same number of new cards.'],['extra','EXTRA TURN','Play one more card immediately before the turn moves on.']];
+ const cardGuide='<section class="uno-card-guide"><div class="uno-guide-heading"><div><span class="uno-overline">BEFORE THE ROUND STARTS</span><h4>UNO CARD GUIDE</h4><p>Learn every card effect before you play.</p></div><span class="uno-guide-total">'+guide.length+' CARD TYPES</span></div><div class="uno-guide-grid">'+guide.map(([v,name,desc])=>'<article class="uno-guide-card"><div class="uno-guide-symbol '+(v==='wild'||v==='draw4'?'wild':'')+'">'+(v==='0–9'?'0–9':SYMBOL[v]||'✦')+'</div><div><b>'+name+'</b><p>'+desc+'</p></div></article>').join('')+'</div><p class="uno-guide-rule">Rules: maximum 15 cards per player · one card per normal turn · one draw per turn · +4 is automatic and cannot be challenged.</p></section>';
+  return '<section class="uno-app"><header class="uno-header"><div><span class="uno-overline">CHATAPP2 ARCADE / CARD GAME</span><h2>UNO</h2><p>One card at a time. Last card wins.</p></div><div class="uno-header-count">'+g.players.length+' <small>/ '+g.maxPlayers+' PLAYERS</small></div></header><section class="uno-lobby"><div class="uno-lobby-icon">UNO</div><h3>'+(owner?'Your table is ready':'UNO table lobby')+'</h3><p>'+(owner?(full?'All seats are filled. Start the game when ready.':'Waiting for '+(g.maxPlayers-g.players.length)+' more players to join.'):'Join the table or watch when the game starts.')+'</p><div class="uno-lobby-players">'+g.players.map(p=>'<div class="uno-lobby-player"><span>'+esc((p.name||'?').slice(0,1).toUpperCase())+'</span><b>'+esc(p.name)+'</b>'+(p.id===g.hostId?'<small>HOST</small>':'')+'</div>').join('')+'</div>'+cardGuide+'<div class="uno-lobby-actions">'+(!joined&&!full?'<button class="uno-btn primary" id="gameJoin">Join game</button>':'')+(owner?'<button class="uno-btn primary" id="gameStart" '+(!full?'disabled':'')+'>Start UNO</button><button class="uno-btn quiet" id="gameQuit">Close table</button>':'')+'</div></section></section>';
  }
  const myIndex=g.players.findIndex(p=>p.id===me);
  const active=g.players[u.turn],myTurn=active?.id===me&&g.status==='playing';
