@@ -242,7 +242,7 @@ $('networkBtn').onclick=()=>$('connectionModal').classList.add('show');$('closeC
 
 // Games: the game creator is authoritative; the room host relays game packets.
 const gameNames={ttt:'Tic-Tac-Toe',rps:'Rock Paper Scissors',snake:'Snake Arena',uno:'UNO'},gameLimits={ttt:2,rps:3,snake:3,uno:25},rpsIcons={rock:'✊',paper:'✋',scissors:'✌'};
-let unoScriptPromise=null,unoColor='red';function ensureUno(){if(window.ChatUno)return Promise.resolve();if(unoScriptPromise)return unoScriptPromise;unoScriptPromise=new Promise((resolve,reject)=>{const x=document.createElement('script');x.src='uno.js?v=negativepacks1';x.onload=resolve;x.onerror=()=>{unoScriptPromise=null;reject(new Error('UNO load failed'))};document.head.appendChild(x)});return unoScriptPromise}
+let unoScriptPromise=null,unoColor='red';function ensureUno(){if(window.ChatUno)return Promise.resolve();if(unoScriptPromise)return unoScriptPromise;unoScriptPromise=new Promise((resolve,reject)=>{const x=document.createElement('script');x.src='uno.js?v=negativepacks2';x.onload=resolve;x.onerror=()=>{unoScriptPromise=null;reject(new Error('UNO load failed'))};document.head.appendChild(x)});return unoScriptPromise}
 function setupUnoClock(){ChatUno.load();ChatUno.onTick=()=>{if(!state.game||state.game.kind!=='uno'||state.game.status!=='playing')return;if(state.game.hostId===state.peer.id){ChatUno.tick(state.game,()=>{gameStateSend();renderGame()});if(Date.now()-(window.__unoRenderAt||0)>1000&&Date.now()<state.game.uno.deadline){window.__unoRenderAt=Date.now();renderGame()}}else if(Date.now()-(window.__unoRenderAt||0)>1000){window.__unoRenderAt=Date.now();renderGame()}}}
 function gameSend(data){if(!state.game)return;const p={...data,gameId:state.game.id,packetId:crypto.randomUUID()};state.gameSeen.add(p.packetId);for(const c of state.connections.values())if(c.open)sendPacket(c,{type:'game',packet:p})}
 function gameStateSend(){gameSend({kind:'state',game:state.game})}
@@ -309,4 +309,14 @@ init();window.addEventListener('beforeunload',()=>{try{if(state.game?.hostId===s
 #gameDock .uno-app:fullscreen .uno-card-button .uno-card{width:clamp(65px,6vw,90px);height:clamp(96px,9vw,132px)}
 #gameDock .uno-app:fullscreen .uno-hand{justify-content:center;min-height:160px}
 @media(max-width:650px){#gameDock .uno-fullscreen span{display:none}#gameDock .uno-center{grid-template-columns:1fr 1fr;gap:9px}#gameDock .uno-turn-info{grid-column:1/-1;grid-row:2}#gameDock .uno-app:fullscreen .uno-card{width:58px;height:86px}#gameDock .uno-app:fullscreen .uno-card-button .uno-card{width:48px;height:72px}}
+
+#gameDock .uno-pack-settings{margin:18px 0;padding:16px;border:1px solid #ffffff20;border-radius:16px;background:#11141c}
+#gameDock .uno-pack-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid #ffffff14}
+#gameDock .uno-pack-row p{margin:4px 0 0;color:#aeb4c3;font-size:12px;line-height:1.45}
+#gameDock .uno-pack-toggle{min-width:66px;border:1px solid #ffffff30;border-radius:10px;padding:9px 12px;background:#292d38;color:#fff;font-weight:800}
+#gameDock .uno-pack-toggle.on{background:#287c5a;border-color:#43c891}
+#gameDock .uno-pack-toggle:disabled{opacity:.7;cursor:default}
+#gameDock .uno-color-choice{background:var(--choice-color);color:#111;border:2px solid #ffffff70}
+#gameDock .uno-mode-chip{display:inline-flex;padding:5px 10px;border-radius:999px;background:#ffffff16;color:#d5d8e4;font-size:10px;font-weight:900;letter-spacing:.08em}
+#gameDock .uno-mode-chip.negative{background:#8b263b;color:#fff}
 </style>
