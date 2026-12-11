@@ -53,7 +53,7 @@ function drawOneFor(u,pid,count=1){
 function top(u){return u.discard[u.discard.length-1]}
 function canPlay(card,u){return !!card&&(card.c==='wild'||card.c===u.color||card.v===top(u)?.v)}
 function next(u,steps=1){
- u.turn=(u.turn+u.direction*steps+u.players.length*steps)%u.players.length;
+ const n=u.playerIds.length;u.turn=(u.turn+u.direction*steps+n*steps)%n;
  u.deadline=Date.now()+30000;u.drawn=null;
 }
 function setWinner(g,pid){
@@ -65,7 +65,7 @@ function start(g){
  let first=deck.shift();
  while(first&&(first.c==='wild'||['skip','reverse','draw2'].includes(first.v))){deck.push(first);first=deck.shift()}
  g.uno={
-  deck,discard:[first],hands,turn:0,direction:1,color:first.c,
+  deck,discard:[first],hands,playerIds:g.players.map(p=>p.id),turn:0,direction:1,color:first.c,
   deadline:Date.now()+30000,drawn:null,notice:'Game started. Match the top card by color, number or symbol.',
   lastAction:'The game has started.',winner:null,unoCalled:{},pendingUno:null,pendingDraw4:null
  };
@@ -76,9 +76,9 @@ function swapHands(u,pid,target){
  [u.hands[pid],u.hands[target]]=[u.hands[target],u.hands[pid]];return true;
 }
 function shuffleHands(u){
- const all=pickShuffle(u.players.flatMap(p=>u.hands[p.id]));
- const each=Math.floor(all.length/u.players.length),extra=all.length%u.players.length;let at=0;
- u.players.forEach((p,i)=>{const n=each+(i<extra?1:0);u.hands[p.id]=all.slice(at,at+n);at+=n});
+ const all=pickShuffle(u.playerIds.flatMap(id=>u.hands[id]));
+ const each=Math.floor(all.length/u.playerIds.length),extra=all.length%u.playerIds.length;let at=0;
+ u.playerIds.forEach((id,i)=>{const n=each+(i<extra?1:0);u.hands[id]=all.slice(at,at+n);at+=n});
 }
 function finishIfEmpty(g,pid){
  if(g.uno.hands[pid]?.length===0){setWinner(g,pid);return true}return false;
