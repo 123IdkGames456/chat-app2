@@ -2,7 +2,8 @@
 'use strict';
 const COLORS=['red','yellow','green','blue'];
 const COLOR_HEX={red:'#ee4b59',yellow:'#f2c94c',green:'#27b47d',blue:'#438cf2'};
-const LABEL={skip:'SKIP',reverse:'REVERSE',draw2:'+2',wild:'WILD',draw4:'+4',swap:'SWAP PILE',shuffle:'SHUFFLE'};
+const LABEL={skip:'Skip next player',reverse:'Reverse direction',draw2:'Next player draws 2',wild:'Choose a color',draw4:'Choose a color + draw 4',swap:'Switch hands with a player',shuffle:'Shuffle all hands'};
+const SYMBOL={skip:'⊘',reverse:'↻',draw2:'+2',wild:'✦',draw4:'+4',swap:'⇄',shuffle:'⤨'};
 let timer=null,pendingWildCardId=null;
 const uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
 const pickShuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -57,7 +58,7 @@ function next(u,steps=1){
  u.deadline=Date.now()+30000;u.drawn=null;
 }
 function setWinner(g,pid){
- const p=g.players.find(x=>x.id===pid);g.status='finished';g.announcement=(p?.name||'Player')+' won UNO!';g.uno.winner=pid;g.uno.pendingDraw4=null;g.uno.pendingUno=null;
+ const p=g.players.find(x=>x.id===pid);g.status='finished';g.announcement=(p?.name||'Player')+' won UNO!';g.uno.winner=pid;g.uno.pendingUno=null;
 }
 function start(g){
  const deck=makeDeck(g.players.length),hands={};
@@ -67,7 +68,7 @@ function start(g){
  g.uno={
   deck,discard:[first],hands,playerIds:g.players.map(p=>p.id),turn:0,direction:1,color:first.c,
   deadline:Date.now()+30000,drawn:null,notice:'Game started. Match the top card by color, number or symbol.',
-  lastAction:'The game has started.',winner:null,unoCalled:{},pendingUno:null,pendingDraw4:null
+  lastAction:'The game has started.',winner:null,unoCalled:{},pendingUno:null
  };
  pendingWildCardId=null;
 }
@@ -83,31 +84,6 @@ function shuffleHands(u){
 }
 function finishIfEmpty(g,pid){
  if(g.uno.hands[pid]?.length===0){setWinner(g,pid);return true}return false;
-}
-function acceptDrawFour(g){
- const u=g.uno,pending=u.pendingDraw4;if(!pending)return false;
- drawOneFor(u,pending.targetId,4);
- u.notice=(g.players.find(p=>p.id===pending.targetId)?.name||'Player')+' accepted +4 and drew cards. Turn skipped.';
- u.pendingDraw4=null;
- if(pending.winnerId){setWinner(g,pending.winnerId);return true}
- next(u);return true;
-}
-function challengeDrawFour(g){
- const u=g.uno,p=u.pendingDraw4;if(!p)return false;
- if(p.legal){
-  drawOneFor(u,p.targetId,6);
-  u.notice='Challenge failed. '+(g.players.find(x=>x.id===p.targetId)?.name||'Player')+' drew 6 cards and loses the turn.';
-  u.pendingDraw4=null;
-  if(p.winnerId){setWinner(g,p.winnerId);return true}
-  next(u);
- }else{
-  drawOneFor(u,p.offenderId,4);if(u.pendingUno?.pid===p.offenderId)u.pendingUno=null;
-  u.notice='Challenge successful! The +4 was illegal. '+(g.players.find(x=>x.id===p.offenderId)?.name||'Player')+' drew 4 cards. Your turn continues.';
-  u.pendingDraw4=null;
-  if(p.winnerId&&u.hands[p.offenderId].length===0)setWinner(g,p.winnerId);
-  else u.deadline=Date.now()+30000;
- }
- return true;
 }
 function act(g,pid,a){
  const u=g.uno;if(!u||g.status!=='playing'||!a)return false;
@@ -135,7 +111,6 @@ function act(g,pid,a){
   if(card.v==='swap'&&(!a.target||a.target===pid||!u.hands[a.target]))return false;
  }else if(a.color!==undefined&&a.color!==null)return false;
  const oldColor=u.color;
- const hadColor=hand.some((c,j)=>j!==i&&(c.c===oldColor||c.c==='wild'));
  const name=g.players.find(p=>p.id===pid)?.name||'Player';
  const beforeCounts=Object.fromEntries(g.players.map(p=>[p.id,u.hands[p.id]?.length||0]));
  hand.splice(i,1);u.discard.push(card);u.color=card.c==='wild'?a.color:card.c;
@@ -174,8 +149,8 @@ function tick(g,onChange){
  u.lastAction=u.notice;next(u);onChange();
 }
 function cardHTML(c,small=false){
- const wild=c.c==='wild',label=LABEL[c.v]||c.v;
- return '<div class="uno-card '+(wild?'wild':'')+' '+(small?'small':'')+'" style="--card-color:'+(COLOR_HEX[c.c]||'#252535')+'"><span class="card-corner">'+label+'</span><b>'+(wild?'✦':label)+'</b><span class="card-corner bottom">'+label+'</span></div>';
+ const wild=c.c==='wild',label=LABEL[c.v]||c.v,symbol=SYMBOL[c.v]||c.v;
+ return '<div class="uno-card '+(wild?'wild':'')+' '+(small?'small':'')+'" title="'+esc(label)+'" aria-label="'+esc(label)+'" style="--card-color:'+(COLOR_HEX[c.c]||'#252535')+'"><span class="card-corner">'+symbol+'</span><b>'+(wild?'✦':symbol)+'</b><span class="card-corner bottom">'+symbol+'</span></div>';
 }
 function backs(count){
  const n=Math.min(3,count);
@@ -212,7 +187,7 @@ function render(g,me,owner){
  
  const canEndTurn=myTurn&&(!!u.drawn||hand.length>=15);
  const winnerNotice=g.status==='finished'?'<div class="uno-winner-banner">🏆 '+esc(g.announcement||'Game over')+'</div>':'';
- return '<section class="uno-app"><header class="uno-header"><div><span class="uno-overline">CHATAPP2 ARCADE / CARD GAME</span><h2>UNO</h2><p>Play one card, draw one card, outsmart the table.</p></div><div class="uno-header-right"><div class="uno-header-count">'+g.players.length+' <small>PLAYERS</small></div><div class="uno-turn-clock '+(remain<=8?'urgent':'')+'"><b>'+remain+'</b><small>SECONDS</small></div>'+(owner?'<button class="uno-btn quiet" id="gameQuit">Close</button>':'')+'</div></header><div class="uno-board"><div class="uno-board-caption"><span>YOUR VIEW</span><span>Turn direction '+(u.direction===1?'clockwise':'counter-clockwise')+'</span></div><div class="uno-opponents">'+seats+'</div>'+center+'<div class="uno-local-seat"><div class="uno-local-user"><span class="uno-avatar local">'+esc((g.players.find(p=>p.id===me)?.name||'You').slice(0,1).toUpperCase())+'</span><div><b>'+(g.players.find(p=>p.id===me)?.name==='You'?'You':esc(g.players.find(p=>p.id===me)?.name||'You'))+'</b><small>YOUR HAND · '+hand.length+'/15</small></div>'+(canEndTurn?'<button class="uno-btn quiet" data-uno-pass>End turn</button>':'')+'</div><div class="uno-hand">'+cards+'</div><div class="uno-hand-footer"><span>'+(myTurn?'Your turn: play one matching card or draw exactly one.':false?.targetId===me?'Resolve the +4 card above.':'Waiting for '+esc(active?.name||'the next player'))+'</span><span>'+hand.length+' cards</span></div></div></div>'+winnerNotice+special+catchUI+actionLog+'<div class="uno-footer"><span>Maximum 15 cards · 30-second turns · no stacking</span><span>'+(owner?'You host this game':'Host: '+esc(g.players.find(p=>p.id===g.hostId)?.name||'Player'))+'</span></div>'+wildOverlay+'</section>';
+ return '<section class="uno-app"><header class="uno-header"><div><span class="uno-overline">CHATAPP2 ARCADE / CARD GAME</span><h2>UNO</h2><p>Play one card, draw one card, outsmart the table.</p></div><div class="uno-header-right"><div class="uno-header-count">'+g.players.length+' <small>PLAYERS</small></div><button class="uno-btn quiet uno-fullscreen" type="button" data-uno-fullscreen title="Toggle fullscreen" aria-label="Toggle fullscreen">⛶ <span>Fullscreen</span></button><div class="uno-turn-clock '+(remain<=8?'urgent':'')+'"><b>'+remain+'</b><small>SECONDS</small></div>'+(owner?'<button class="uno-btn quiet" id="gameQuit">Close</button>':'')+'</div></header><div class="uno-board"><div class="uno-board-caption"><span>YOUR VIEW</span><span>Turn direction '+(u.direction===1?'clockwise':'counter-clockwise')+'</span></div><div class="uno-opponents">'+seats+'</div>'+center+'<div class="uno-local-seat"><div class="uno-local-user"><span class="uno-avatar local">'+esc((g.players.find(p=>p.id===me)?.name||'You').slice(0,1).toUpperCase())+'</span><div><b>'+(g.players.find(p=>p.id===me)?.name==='You'?'You':esc(g.players.find(p=>p.id===me)?.name||'You'))+'</b><small>YOUR HAND · '+hand.length+'/15</small></div>'+(canEndTurn?'<button class="uno-btn quiet" data-uno-pass>End turn</button>':'')+'</div><div class="uno-hand">'+cards+'</div><div class="uno-hand-footer"><span>'+(myTurn?'Your turn: play one matching card or draw exactly one.':false?.targetId===me?'Resolve the +4 card above.':'Waiting for '+esc(active?.name||'the next player'))+'</span><span>'+hand.length+' cards</span></div></div></div>'+winnerNotice+special+catchUI+actionLog+'<div class="uno-footer"><span>Maximum 15 cards · 30-second turns · no stacking</span><span>'+(owner?'You host this game':'Host: '+esc(g.players.find(p=>p.id===g.hostId)?.name||'Player'))+'</span></div>'+wildOverlay+'</section>';
 }
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function selectCard(g,pid,cardId){
