@@ -2,7 +2,7 @@
 'use strict';
 const COLORS=['red','yellow','green','blue'];
 const COLOR_HEX={red:'#ee4b59',yellow:'#f2c94c',green:'#27b47d',blue:'#438cf2'};
-const LABEL={skip:'SKIP',reverse:'REVERSE',draw2:'+2',wild:'WILD',draw4:'+4',swap:'SWAP HANDS',shuffle:'SHUFFLE'};
+const LABEL={skip:'SKIP',reverse:'REVERSE',draw2:'+2',wild:'WILD',draw4:'+4',swap:'SWAP PILE',shuffle:'SHUFFLE'};
 let timer=null,pendingWildCardId=null;
 const uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
 const pickShuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -15,7 +15,7 @@ function makeDeck(playerCount=2){
  }
  for(let i=0;i<4;i++)d.push({id:uid(),c:'wild',v:'wild'});
  for(let i=0;i<4;i++)d.push({id:uid(),c:'wild',v:'draw4'});
- d.push({id:uid(),c:'wild',v:'swap'});
+ for(let i=0;i<4;i++)d.push({id:uid(),c:'wild',v:'swap'});
  for(let i=0;i<3;i++)d.push({id:uid(),c:'wild',v:'shuffle'});
  const pack=d.slice();
  while(d.length<playerCount*7+35)d.push(...pack.map(c=>({...c,id:uid()})));
@@ -112,26 +112,7 @@ function challengeDrawFour(g){
 function act(g,pid,a){
  const u=g.uno;if(!u||g.status!=='playing'||!a)return false;
  const hand=u.hands[pid];if(!hand)return false;
- if(a.type==='catchUno'){
-  if(!u.pendingUno||u.pendingUno.pid===pid)return false;
-  const offender=u.pendingUno.pid,got=drawOneFor(u,offender,2);
-  u.notice=(g.players.find(p=>p.id===pid)?.name||'Player')+' caught '+(g.players.find(p=>p.id===offender)?.name||'a player')+' without UNO. +'+got+' cards.';
-  u.pendingUno=null;return true;
- }
- if(a.type==='uno'){
-  if(hand.length!==1||u.pendingUno?.pid!==pid)return false;
-  u.pendingUno=null;
-  u.notice=(g.players.find(p=>p.id===pid)?.name||'Player')+' called UNO!';
-  return true;
- }
- if(u.pendingDraw4){
-  if(pid!==u.pendingDraw4.targetId)return false;
-  if(a.type==='accept4'){if(u.pendingUno&&u.pendingUno.pid!==pid)u.pendingUno=null;return acceptDrawFour(g)}
-  if(a.type==='challenge4'){if(u.pendingUno&&u.pendingUno.pid!==pid)u.pendingUno=null;return challengeDrawFour(g)}
-  return false;
- }
  if(g.players[u.turn]?.id!==pid)return false;
- if(u.pendingUno&&u.pendingUno.pid!==pid)u.pendingUno=null;
  if(a.type==='draw'){
   if(u.drawn||hand.length>=15)return false;
   const got=drawOneFor(u,pid,1);
@@ -177,10 +158,8 @@ function act(g,pid,a){
   next(u,2);
  }else if(card.v==='draw4'){
   const targetIndex=(u.turn+u.direction+g.players.length)%g.players.length,target=g.players[targetIndex];
-  u.turn=targetIndex;u.deadline=Date.now()+30000;
-  u.pendingDraw4={offenderId:pid,targetId:target.id,legal:!hadColor,winnerId:hand.length===0?pid:null};
-  u.notice=(target.name||'Player')+' must accept +4 or challenge it.';
-  return true;
+  const got=drawOneFor(u,target.id,4);u.notice=(target.name||'Player')+' drew '+got+' cards and was skipped.';
+  next(u,2);
  }else next(u);
  if(hand.length===0&&card.v!=='swap'&&card.v!=='shuffle')setWinner(g,pid);
  else if(card.v==='swap'||card.v==='shuffle')finishIfEmpty(g,pid);
@@ -188,7 +167,6 @@ function act(g,pid,a){
 }
 function tick(g,onChange){
  const u=g.uno;if(!u||g.status!=='playing'||Date.now()<u.deadline)return;
- if(u.pendingDraw4){acceptDrawFour(g);onChange();return}
  const p=g.players[u.turn];if(!p)return;
  if(u.pendingUno)u.pendingUno=null;
  const got=u.hands[p.id].length<15?drawOneFor(u,p.id,1):0;
@@ -220,18 +198,18 @@ function render(g,me,owner){
   return '<div class="uno-seat '+(activeSeat?'active':'')+'"><div class="uno-seat-person"><span class="uno-avatar">'+esc((p.name||'?').slice(0,1).toUpperCase())+'</span><div class="uno-seat-name"><b>'+esc(p.name)+'</b><small>'+(activeSeat?'PLAYING NOW':'OPPONENT')+'</small></div></div>'+backs(u.hands[p.id]?.length||0)+'<span class="uno-seat-count">'+(u.hands[p.id]?.length||0)+' cards</span></div>';
  }).join('');
  const cards=hand.map(c=>{
-  const playable=myTurn&&canPlay(c,u)&&(!u.drawn||u.drawn==='none'||u.drawn===c.id)&&(!u.pendingDraw4);
+  const playable=myTurn&&canPlay(c,u)&&(!u.drawn||u.drawn==='none'||u.drawn===c.id)&&true;
   return '<button class="uno-card-button '+(playable?'playable':'')+'" data-uno-play="'+c.id+'" '+(!playable?'disabled':'')+' aria-label="Play '+(LABEL[c.v]||c.v)+'">'+cardHTML(c)+'</button>';
  }).join('');
  const targetOptions=g.players.filter(p=>p.id!==me).map(p=>'<option value="'+p.id+'">'+esc(p.name)+'</option>').join('');
  const cardBack='<div class="uno-deck-back"><span>UNO</span></div>';
- const myTurnLabel=g.status==='finished'?'GAME OVER':u.pendingDraw4?(u.pendingDraw4.targetId===me?'CHOOSE: CHALLENGE OR ACCEPT +4':'+4 RESPONSE REQUIRED'):myTurn?'YOUR TURN':(active?.name||'')+'’S TURN';
- const center='<div class="uno-center"><div class="uno-deck-area"><span class="uno-small-label">DRAW PILE</span><button class="uno-deck-button" data-uno-draw '+(!myTurn||u.drawn||hand.length>=15||u.pendingDraw4?'disabled':'')+'>'+cardBack+'<small>'+u.deck.length+' left</small></button></div><div class="uno-discard-area"><span class="uno-small-label">CURRENT CARD</span>'+cardHTML(top(u))+'<span class="uno-active-color '+u.color+'"><i></i>'+u.color.toUpperCase()+'</span></div><div class="uno-turn-info"><div class="uno-direction">'+(u.direction===1?'↻':'↺')+'</div><strong>'+myTurnLabel+'</strong><span class="uno-clock '+(remain<=8?'urgent':'')+'">'+remain+'s</span><p>'+esc(u.notice||'Match the color, number or symbol.')+'</p></div></div>';
- const special=u.pendingDraw4?.targetId===me?'<div class="uno-special-actions"><span>Wild Draw Four played on you.</span><button class="uno-btn danger" data-uno-challenge>Challenge</button><button class="uno-btn primary" data-uno-accept4>Accept +4</button></div>':u.pendingDraw4?'<div class="uno-special-actions"><span>Waiting for '+esc(g.players.find(p=>p.id===u.pendingDraw4.targetId)?.name||'player')+' to resolve +4.</span></div>':'';
- const catchUI=u.pendingUno&&u.pendingUno.pid!==me?'<div class="uno-special-actions"><span>'+esc(g.players.find(p=>p.id===u.pendingUno.pid)?.name||'A player')+' may have forgotten to call UNO.</span><button class="uno-btn danger" data-uno-catch>Catch UNO (+2)</button></div>':'';
+ const myTurnLabel=g.status==='finished'?'GAME OVER':myTurn?'YOUR TURN':(active?.name||'')+'’S TURN';
+ const center='<div class="uno-center"><div class="uno-deck-area"><span class="uno-small-label">DRAW PILE</span><button class="uno-deck-button" data-uno-draw '+(!myTurn||u.drawn||hand.length>=15?'disabled':'')+'>'+cardBack+'<small>'+u.deck.length+' left</small></button></div><div class="uno-discard-area"><span class="uno-small-label">CURRENT CARD</span>'+cardHTML(top(u))+'<span class="uno-active-color '+u.color+'"><i></i>'+u.color.toUpperCase()+'</span></div><div class="uno-turn-info"><div class="uno-direction">'+(u.direction===1?'↻':'↺')+'</div><strong>'+myTurnLabel+'</strong><span class="uno-clock '+(remain<=8?'urgent':'')+'">'+remain+'s</span><p>'+esc(u.notice||'Match the color, number or symbol.')+'</p></div></div>';
+ const special='';
+ const catchUI='';
  const actionLog='<div class="uno-activity"><span class="activity-dot"></span>'+esc(u.lastAction||'Game is live')+'</div>';
  const wildOverlay=pendingWildCardId?'<div class="uno-color-overlay"><div class="uno-color-dialog"><span class="uno-overline">WILD CARD</span><h3>Choose the next color</h3><p>The color changes only because you played a Wild card.</p><div class="uno-color-options">'+COLORS.map(c=>'<button class="uno-color-choice '+c+'" data-uno-color="'+c+'"><i></i>'+c.toUpperCase()+'</button>').join('')+'</div><label class="uno-swap-choice" '+(hand.find(c=>c.id===pendingWildCardId)?.v==='swap'?'':'hidden')+'>Swap hands with<select data-uno-target>'+targetOptions+'</select></label><button class="uno-btn quiet" data-uno-cancel-color>Cancel</button></div></div>':'';
- const canUNO=hand.length===1&&u.pendingUno?.pid===me;
+ const canUNO=false;
  const canEndTurn=myTurn&&(!!u.drawn||hand.length>=15);
  const winnerNotice=g.status==='finished'?'<div class="uno-winner-banner">🏆 '+esc(g.announcement||'Game over')+'</div>':'';
  return '<section class="uno-app"><header class="uno-header"><div><span class="uno-overline">CHATAPP2 ARCADE / CARD GAME</span><h2>UNO</h2><p>Play one card, draw one card, outsmart the table.</p></div><div class="uno-header-right"><div class="uno-header-count">'+g.players.length+' <small>PLAYERS</small></div><div class="uno-turn-clock '+(remain<=8?'urgent':'')+'"><b>'+remain+'</b><small>SECONDS</small></div>'+(owner?'<button class="uno-btn quiet" id="gameQuit">Close</button>':'')+'</div></header><div class="uno-board"><div class="uno-board-caption"><span>YOUR VIEW</span><span>Turn direction '+(u.direction===1?'clockwise':'counter-clockwise')+'</span></div><div class="uno-opponents">'+seats+'</div>'+center+'<div class="uno-local-seat"><div class="uno-local-user"><span class="uno-avatar local">'+esc((g.players.find(p=>p.id===me)?.name||'You').slice(0,1).toUpperCase())+'</span><div><b>'+(g.players.find(p=>p.id===me)?.name==='You'?'You':esc(g.players.find(p=>p.id===me)?.name||'You'))+'</b><small>YOUR HAND · '+hand.length+'/15</small></div><button class="uno-btn uno-call" data-uno-call '+(!canUNO?'disabled':'')+'>UNO!</button>'+(canEndTurn?'<button class="uno-btn quiet" data-uno-pass>End turn</button>':'')+'</div><div class="uno-hand">'+cards+'</div><div class="uno-hand-footer"><span>'+(myTurn?'Your turn: play one matching card or draw exactly one.':u.pendingDraw4?.targetId===me?'Resolve the +4 card above.':'Waiting for '+esc(active?.name||'the next player'))+'</span><span>'+hand.length+' cards</span></div></div></div>'+winnerNotice+special+catchUI+actionLog+'<div class="uno-footer"><span>Maximum 15 cards · 30-second turns · no stacking</span><span>'+(owner?'You host this game':'Host: '+esc(g.players.find(p=>p.id===g.hostId)?.name||'Player'))+'</span></div>'+wildOverlay+'</section>';
@@ -239,7 +217,7 @@ function render(g,me,owner){
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function selectCard(g,pid,cardId){
  const hand=g?.uno?.hands?.[pid],c=hand?.find(x=>x.id===cardId);
- if(!c||g.uno.pendingDraw4||g.players[g.uno.turn]?.id!==pid||!canPlay(c,g.uno)||(g.uno.drawn&&g.uno.drawn!=='none'&&g.uno.drawn!==cardId))return false;
+ if(!c||g.players[g.uno.turn]?.id!==pid||!canPlay(c,g.uno)||(g.uno.drawn&&g.uno.drawn!=='none'&&g.uno.drawn!==cardId))return false;
  if(c.c!=='wild')return false;
  pendingWildCardId=cardId;return true;
 }
