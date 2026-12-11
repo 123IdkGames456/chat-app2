@@ -16,10 +16,10 @@ function makeDeck(){
  for(let i=0;i<4;i++)d.push({id:uid(),c:'wild',v:'wild'},{id:uid(),c:'wild',v:'draw4'},{id:uid(),c:'wild',v:'swap'},{id:uid(),c:'wild',v:'shuffle'});
  return d.sort(()=>Math.random()-.5);
 }
-function drawOne(u){
+function drawOne(u,g){
  if(!u.deck.length){const top=u.discard.pop();u.deck=u.discard.splice(0).sort(()=>Math.random()-.5);u.discard=[top]}
  if(!u.deck.length||u.hands[u.players[u.turn].id].length>=15)return null;
- const hand=u.hands[u.players[u.turn].id];
+ const hand=u.hands[g.players[u.turn].id];
  const missing=COLORS.filter(c=>!hand.some(x=>x.c===c));
  let idx=-1;
  if(hand.length>=14&&missing.length){
@@ -52,7 +52,7 @@ function act(g,pid,a){
  const hand=u.hands[pid];if(!hand)return false;
  if(a.type==='draw'){
   if(u.drawn)return false;
-  const card=drawOne(u);u.drawn=card?.id||'none';u.notice=card?'Drew one card. Play it if it matches, or pass.':'Your hand is full or the deck is empty.';
+  const card=drawOne(u,g);u.drawn=card?.id||'none';u.notice=card?'Drew one card. Play it if it matches, or pass.':'Your hand is full or the deck is empty.';
   u.deadline=Date.now()+30000;return true;
  }
  if(a.type==='pass'){
