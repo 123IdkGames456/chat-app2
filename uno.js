@@ -154,7 +154,7 @@ function act(g,pid,a){
   if(card.v==='swap'&&(!a.target||a.target===pid||!u.hands[a.target]))return false;
  }else if(a.color!==undefined&&a.color!==null)return false;
  const oldColor=u.color;
- const hadColor=hand.some((c,j)=>j!==i&&c.c===oldColor);
+ const hadColor=hand.some((c,j)=>j!==i&&(c.c===oldColor||c.c==='wild'));
  const name=g.players.find(p=>p.id===pid)?.name||'Player';
  hand.splice(i,1);u.discard.push(card);u.color=card.c==='wild'?a.color:card.c;
  u.drawn=null;u.lastAction=name+' played '+(LABEL[card.v]||card.v)+'.';
