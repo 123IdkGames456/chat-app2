@@ -74,7 +74,8 @@ async function sendPacket(c,p){if(!c||!c.open)return false;try{c.send(p);return 
 function addUser(user){if(!user?.id)return;state.users.set(user.id,{id:user.id,name:user.name||'Guest',avatar:user.avatar||''});renderPeople()}
 function connectToPeer(id){if(!id||id===state.peer?.id||id===ROOM_HOST_ID||state.connections.has(id))return;const existing=state.connections.get(id);if(existing&&existing.open)return;try{const c=state.peer.connect(id,{reliable:true,metadata:{user:publicUser()}});attachConnection(c,false)}catch(e){console.error('Peer connection failed',id,e)}}
 function receivePacket(packet,fromId,c){if(!packet||typeof packet!=='object')return;
- if(packet.type==='welcome'){state.isHost=false;for(const u of packet.users||[]){addUser(u);if(u.id!==state.peer.id&&u.id!==ROOM_HOST_ID&&state.peer.id<u.id)connectToPeer(u.id)}return}\n if(packet.type==='history-message'){if(packet.message?.id)addMessage(packet.message,true);return}
+ if(packet.type==='welcome'){state.isHost=false;for(const u of packet.users||[]){addUser(u);if(u.id!==state.peer.id&&u.id!==ROOM_HOST_ID&&state.peer.id<u.id)connectToPeer(u.id)}return}
+ if(packet.type==='history-message'){if(packet.message?.id)addMessage(packet.message,true);return}
  if(packet.type==='peer-joined'){addUser(packet.user);if(state.peer.id<packet.user.id)connectToPeer(packet.user.id);return}
  if(packet.type==='peer-left'){state.users.delete(packet.id);const old=state.connections.get(packet.id);if(old)try{old.close()}catch(e){}state.connections.delete(packet.id);renderPeople();return}
  if(packet.type==='hello'||packet.type==='profile'){addUser(packet.user);if(state.isHost&&packet.type==='profile')broadcast(packet,fromId);return}
