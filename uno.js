@@ -139,14 +139,10 @@ function act(g,pid,a){
  const name=g.players.find(p=>p.id===pid)?.name||'Player';
  hand.splice(i,1);u.discard.push(card);u.color=card.c==='wild'?a.color:card.c;
  u.drawn=null;u.lastAction=name+' played '+(LABEL[card.v]||card.v)+'.';
- const declared=!!u.unoCalled[pid];delete u.unoCalled[pid];
- if(hand.length===1&&!declared)u.pendingUno={pid};
- else if(hand.length===1&&declared)u.pendingUno=null;
- if(hand.length!==1)u.pendingUno=null;
- u.notice=hand.length===1?(declared?name+' called UNO!':'One card left! Call UNO before the next player acts.'):'';
+ const beforeCounts=Object.fromEntries(g.players.map(p=>[p.id,u.hands[p.id]?.length||0]));
  if(card.v==='swap'){
   swapHands(u,pid,a.target);
-  u.notice=name+' swapped hands with '+(g.players.find(p=>p.id===a.target)?.name||'a player')+'.';
+  u.notice=name+' swapped their entire hand pile with '+(g.players.find(p=>p.id===a.target)?.name||'a player')+'.';
  }else if(card.v==='shuffle'){
   shuffleHands(u);u.notice='Shuffle Hands! Every hand was collected, shuffled and dealt again.';
  }
@@ -163,6 +159,10 @@ function act(g,pid,a){
  }else next(u);
  if(hand.length===0&&card.v!=='swap'&&card.v!=='shuffle')setWinner(g,pid);
  else if(card.v==='swap'||card.v==='shuffle')finishIfEmpty(g,pid);
+ if(g.status!=='finished'){
+  const newlyUno=g.players.filter(p=>u.hands[p.id]?.length===1&&beforeCounts[p.id]!==1);
+  if(newlyUno.length){u.notice=newlyUno.map(p=>(p.name||'Player')+' says UNO!').join(' ');u.lastAction=u.notice;}
+ }
  return true;
 }
 function tick(g,onChange){
@@ -209,10 +209,10 @@ function render(g,me,owner){
  const catchUI='';
  const actionLog='<div class="uno-activity"><span class="activity-dot"></span>'+esc(u.lastAction||'Game is live')+'</div>';
  const wildOverlay=pendingWildCardId?'<div class="uno-color-overlay"><div class="uno-color-dialog"><span class="uno-overline">WILD CARD</span><h3>Choose the next color</h3><p>The color changes only because you played a Wild card.</p><div class="uno-color-options">'+COLORS.map(c=>'<button class="uno-color-choice '+c+'" data-uno-color="'+c+'"><i></i>'+c.toUpperCase()+'</button>').join('')+'</div><label class="uno-swap-choice" '+(hand.find(c=>c.id===pendingWildCardId)?.v==='swap'?'':'hidden')+'>Swap hands with<select data-uno-target>'+targetOptions+'</select></label><button class="uno-btn quiet" data-uno-cancel-color>Cancel</button></div></div>':'';
- const canUNO=false;
+ 
  const canEndTurn=myTurn&&(!!u.drawn||hand.length>=15);
  const winnerNotice=g.status==='finished'?'<div class="uno-winner-banner">🏆 '+esc(g.announcement||'Game over')+'</div>':'';
- return '<section class="uno-app"><header class="uno-header"><div><span class="uno-overline">CHATAPP2 ARCADE / CARD GAME</span><h2>UNO</h2><p>Play one card, draw one card, outsmart the table.</p></div><div class="uno-header-right"><div class="uno-header-count">'+g.players.length+' <small>PLAYERS</small></div><div class="uno-turn-clock '+(remain<=8?'urgent':'')+'"><b>'+remain+'</b><small>SECONDS</small></div>'+(owner?'<button class="uno-btn quiet" id="gameQuit">Close</button>':'')+'</div></header><div class="uno-board"><div class="uno-board-caption"><span>YOUR VIEW</span><span>Turn direction '+(u.direction===1?'clockwise':'counter-clockwise')+'</span></div><div class="uno-opponents">'+seats+'</div>'+center+'<div class="uno-local-seat"><div class="uno-local-user"><span class="uno-avatar local">'+esc((g.players.find(p=>p.id===me)?.name||'You').slice(0,1).toUpperCase())+'</span><div><b>'+(g.players.find(p=>p.id===me)?.name==='You'?'You':esc(g.players.find(p=>p.id===me)?.name||'You'))+'</b><small>YOUR HAND · '+hand.length+'/15</small></div><button class="uno-btn uno-call" data-uno-call '+(!canUNO?'disabled':'')+'>UNO!</button>'+(canEndTurn?'<button class="uno-btn quiet" data-uno-pass>End turn</button>':'')+'</div><div class="uno-hand">'+cards+'</div><div class="uno-hand-footer"><span>'+(myTurn?'Your turn: play one matching card or draw exactly one.':u.pendingDraw4?.targetId===me?'Resolve the +4 card above.':'Waiting for '+esc(active?.name||'the next player'))+'</span><span>'+hand.length+' cards</span></div></div></div>'+winnerNotice+special+catchUI+actionLog+'<div class="uno-footer"><span>Maximum 15 cards · 30-second turns · no stacking</span><span>'+(owner?'You host this game':'Host: '+esc(g.players.find(p=>p.id===g.hostId)?.name||'Player'))+'</span></div>'+wildOverlay+'</section>';
+ return '<section class="uno-app"><header class="uno-header"><div><span class="uno-overline">CHATAPP2 ARCADE / CARD GAME</span><h2>UNO</h2><p>Play one card, draw one card, outsmart the table.</p></div><div class="uno-header-right"><div class="uno-header-count">'+g.players.length+' <small>PLAYERS</small></div><div class="uno-turn-clock '+(remain<=8?'urgent':'')+'"><b>'+remain+'</b><small>SECONDS</small></div>'+(owner?'<button class="uno-btn quiet" id="gameQuit">Close</button>':'')+'</div></header><div class="uno-board"><div class="uno-board-caption"><span>YOUR VIEW</span><span>Turn direction '+(u.direction===1?'clockwise':'counter-clockwise')+'</span></div><div class="uno-opponents">'+seats+'</div>'+center+'<div class="uno-local-seat"><div class="uno-local-user"><span class="uno-avatar local">'+esc((g.players.find(p=>p.id===me)?.name||'You').slice(0,1).toUpperCase())+'</span><div><b>'+(g.players.find(p=>p.id===me)?.name==='You'?'You':esc(g.players.find(p=>p.id===me)?.name||'You'))+'</b><small>YOUR HAND · '+hand.length+'/15</small></div><button class="uno-btn uno-call" data-uno-call '+(!canUNO?'disabled':'')+'>UNO!</button>'+(canEndTurn?'<button class="uno-btn quiet" data-uno-pass>End turn</button>':'')+'</div><div class="uno-hand">'+cards+'</div><div class="uno-hand-footer"><span>'+(myTurn?'Your turn: play one matching card or draw exactly one.':false?.targetId===me?'Resolve the +4 card above.':'Waiting for '+esc(active?.name||'the next player'))+'</span><span>'+hand.length+' cards</span></div></div></div>'+winnerNotice+special+catchUI+actionLog+'<div class="uno-footer"><span>Maximum 15 cards · 30-second turns · no stacking</span><span>'+(owner?'You host this game':'Host: '+esc(g.players.find(p=>p.id===g.hostId)?.name||'Player'))+'</span></div>'+wildOverlay+'</section>';
 }
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function selectCard(g,pid,cardId){
