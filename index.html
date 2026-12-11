@@ -41,7 +41,7 @@
 (()=>{
 'use strict';
 const ROOM_HOST_ID='ikirumi-chatapp2-lobby-v3';
-const MAX_FILE=20*1024*1024, FILE_CHUNK=8*1024;
+const MAX_FILE=20*1024*1024, FILE_CHUNK=4*1024;
 const $=id=>document.getElementById(id);
 const state={peer:null,isHost:false,connections:new Map(),users:new Map(),messages:[],pendingFiles:new Map(),profile:{name:'',avatar:''},db:null,seen:new Set(),theme:localStorage.getItem('chat-theme')||'dark',started:false};
 document.documentElement.classList.toggle('light',state.theme==='light');
@@ -70,7 +70,7 @@ function renderMessage(msg){const chat=$('chat'),mine=msg.user?.id===state.peer?
 const avatar=msg.user?.avatar?'<img class="avatar" src="'+esc(msg.user.avatar)+'" alt="">':'<div class="avatar">'+esc(initials(msg.user?.name))+'</div>';
 wrap.innerHTML=avatar+'<div class="bubble-wrap"><div class="meta"><strong>'+esc(msg.user?.name||'Unknown')+'</strong><time>'+time(msg.time)+'</time></div>'+(body?'<div class="bubble">'+body+'</div>':'')+attachment+'</div>';chat.appendChild(wrap);chat.scrollTop=chat.scrollHeight}
 function broadcast(packet,exceptId=null){for(const [id,c] of state.connections){if(id!==exceptId&&c.open)sendPacket(c,packet)}}
-async function sendPacket(c,p){if(!c||!c.open)return false;try{c.send(p);return true}catch(e){console.error('P2P send failed',e);return false}}
+async function sendPacket(c,p){if(!c||!c.open)return false;try{const dc=c.dataChannel;if(dc){while(c.open&&dc.readyState==='open'&&dc.bufferedAmount>128*1024)await new Promise(r=>setTimeout(r,10));if(!c.open||dc.readyState!=='open')return false;}c.send(p);return true}catch(e){console.error('P2P send failed',e);return false}}
 function addUser(user){if(!user?.id)return;state.users.set(user.id,{id:user.id,name:user.name||'Guest',avatar:user.avatar||''});renderPeople()}
 function connectToPeer(id){if(!id||id===state.peer?.id||id===ROOM_HOST_ID||state.connections.has(id))return;const existing=state.connections.get(id);if(existing&&existing.open)return;try{const c=state.peer.connect(id,{reliable:true,metadata:{user:publicUser()}});attachConnection(c,false)}catch(e){console.error('Peer connection failed',id,e)}}
 function receivePacket(packet,fromId,c){if(!packet||typeof packet!=='object')return;
@@ -80,7 +80,7 @@ function receivePacket(packet,fromId,c){if(!packet||typeof packet!=='object')ret
  if(packet.type==='peer-left'){state.users.delete(packet.id);const old=state.connections.get(packet.id);if(old)try{old.close()}catch(e){}state.connections.delete(packet.id);renderPeople();return}
  if(packet.type==='hello'||packet.type==='profile'){addUser(packet.user);if(state.isHost&&packet.type==='profile')broadcast(packet,fromId);return}
  if(packet.type==='message'){const m=packet.message;if(!m?.id)return;const user=state.users.get(fromId)||{id:fromId,name:'Guest',avatar:''};addMessage({...m,user},true);return}
- if(packet.type==='file-start'){const m=packet.message;if(!m?.id||!Number.isInteger(packet.total)||packet.total<1||packet.total>4000)return;const user=m.user||state.users.get(fromId)||{id:fromId,name:'Guest',avatar:''};state.pendingFiles.set(m.id,{message:{...m,user,file:{...m.file,blob:null}},chunks:new Array(packet.total),total:packet.total,received:0});return}
+ if(packet.type==='file-start'){const m=packet.message;if(!m?.id||!Number.isInteger(packet.total)||packet.total<1||packet.total>6000)return;const user=m.user||state.users.get(fromId)||{id:fromId,name:'Guest',avatar:''};state.pendingFiles.set(m.id,{message:{...m,user,file:{...m.file,blob:null}},chunks:new Array(packet.total),total:packet.total,received:0});return}
  if(packet.type==='file-chunk'){const p=state.pendingFiles.get(packet.id);if(!p||!Number.isInteger(packet.index)||packet.index<0||packet.index>=p.total||typeof packet.data!=='string')return;if(p.chunks[packet.index]!==undefined)return;p.chunks[packet.index]=packet.data;p.received++;if(p.received>=p.total){try{const binary=atob(p.chunks.join('')),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);p.message.file.blob=new Blob([bytes],{type:p.message.file.type||'application/octet-stream'});addMessage(p.message,true)}catch(e){console.error(e);toast('A file could not be received completely')}state.pendingFiles.delete(packet.id)}}
 }
 function attachConnection(c,isHostIncoming=false){if(!c?.peer)return;const id=c.peer,old=state.connections.get(id);if(old&&old!==c&&old.open)return;state.connections.set(id,c);
