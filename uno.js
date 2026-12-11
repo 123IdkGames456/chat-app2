@@ -1,13 +1,16 @@
 (()=>{
 'use strict';
-const COLORS=['red','yellow','green','blue'];
-const COLOR_HEX={red:'#ee4b59',yellow:'#f2c94c',green:'#27b47d',blue:'#438cf2'};
-const LABEL={skip:'Skip next player',reverse:'Reverse direction',draw2:'Next player draws 2',wild:'Choose a color',draw4:'Choose a color + draw 4',swap:'Switch hands with a player',shuffle:'Shuffle all hands',recycle:'Recycle your hand',extra:'Play another card'};
-const SYMBOL={skip:'⊘',reverse:'↻',draw2:'+2',wild:'✦',draw4:'+4',swap:'⇄',shuffle:'⤨',recycle:'♻',extra:'⚡'};
+const BASE_COLORS=['red','yellow','green','blue'];
+const EXTRA_COLORS=['purple','orange','pink','cyan'];
+let COLORS=BASE_COLORS.slice();
+const COLOR_HEX={red:'#ee4b59',yellow:'#f2c94c',green:'#27b47d',blue:'#438cf2',purple:'#a66bdf',orange:'#f28b35',pink:'#ed78b5',cyan:'#38c8d8'};
+const LABEL={skip:'Skip next player',reverse:'Reverse direction',draw2:'Next player draws 2',wild:'Choose a color',draw4:'Choose a color + draw 4',swap:'Switch hands with a player',shuffle:'Shuffle all hands',recycle:'Recycle your hand',extra:'Play another card',plusone:'Everyone draws 1'};
+const SYMBOL={skip:'⊘',reverse:'↻',draw2:'+2',wild:'✦',draw4:'+4',swap:'⇄',shuffle:'⤨',recycle:'♻',extra:'⚡',plusone:'+1',negative:'±'};
 let timer=null,pendingWildCardId=null;
 const uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
 const pickShuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-function makeDeck(playerCount=2){
+function makeDeck(playerCount=2,packs={}){
+ COLORS=BASE_COLORS.concat(packs.extraColors?EXTRA_COLORS:[]);
  const d=[];
  for(const c of COLORS){
   d.push({id:uid(),c,v:'0'});
@@ -19,6 +22,8 @@ function makeDeck(playerCount=2){
  for(let i=0;i<4;i++)d.push({id:uid(),c:'wild',v:'draw4'});
  for(let i=0;i<4;i++)d.push({id:uid(),c:'wild',v:'swap'});
  for(let i=0;i<3;i++)d.push({id:uid(),c:'wild',v:'shuffle'});
+ if(packs.negative)d.push({id:uid(),c:'special',v:'negative'});
+ if(packs.plusOneAll)d.push({id:uid(),c:'wild',v:'plusone'});
  const pack=d.slice();
  while(d.length<playerCount*7+35)d.push(...pack.map(c=>({...c,id:uid()})));
  return pickShuffle(d);
@@ -47,7 +52,12 @@ function drawOneFor(u,pid,count=1){
   const missing=COLORS.filter(c=>!hand.some(x=>x.c===c));
   let ix=hand.length>=14&&missing.length?u.deck.findIndex(x=>x.c===missing[0]):0;
   if(ix<0)ix=0;
-  hand.push(u.deck.splice(ix,1)[0]);got++;
+  const drawn=u.deck.splice(ix,1)[0];got++;
+  if(drawn.v==='negative'){
+   u.negativeMode=!u.negativeMode;
+   u.notice=u.negativeMode?'NEGATIVE MODE activated! Every special card has an evil effect.':'Normal mode restored! Card effects are back to normal.';
+   u.lastAction=u.notice;
+  }else hand.push(drawn);
   if(hand.length===15)ensureCoverage(u,pid);
  }
  return got;
@@ -62,13 +72,14 @@ function setWinner(g,pid){
  const p=g.players.find(x=>x.id===pid);g.status='finished';g.announcement=(p?.name||'Player')+' won UNO!';g.uno.winner=pid;g.uno.pendingUno=null;
 }
 function start(g){
- const deck=makeDeck(g.players.length),hands={};
+ const packs=g.unoPacks||{};COLORS=BASE_COLORS.concat(packs.extraColors?EXTRA_COLORS:[]);
+ const deck=makeDeck(g.players.length,packs),hands={};
  g.players.forEach(p=>hands[p.id]=deck.splice(0,7));
  let first=deck.shift();
  while(first&&(first.c==='wild'||['skip','reverse','draw2'].includes(first.v))){deck.push(first);first=deck.shift()}
  g.uno={
   deck,discard:[first],hands,playerIds:g.players.map(p=>p.id),turn:0,direction:1,color:first.c,
-  deadline:Date.now()+30000,drawn:null,extraTurn:false,notice:'Game started. Match the top card by color, number or symbol.',
+  deadline:Date.now()+30000,drawn:null,extraTurn:false,negativeMode:false,notice:'Game started. Match the top card by color, number or symbol.',
   lastAction:'The game has started.',winner:null,unoCalled:{},pendingUno:null
  };
  pendingWildCardId=null;
@@ -124,11 +135,13 @@ function act(g,pid,a){
  }else if(card.v==='shuffle'){
   shuffleHands(u);u.notice='Shuffle Hands! Every hand was collected, shuffled and dealt again.';
  }
- if(card.v==='skip')next(u,2);
+ if(card.v==='negative')return false;
+ if(card.v==='skip'&&u.negativeMode){u.deadline=Date.now()+30000;u.drawn=null;u.notice='NEGATIVE SKIP! Everyone else is skipped. You play again.';}
+ else if(card.v==='skip')next(u,2);
  else if(card.v==='reverse'){u.direction*=-1;next(u,g.players.length===2?2:1)}
  else if(card.v==='draw2'){
   const targetIndex=(u.turn+u.direction+g.players.length)%g.players.length,target=g.players[targetIndex];
-  const got=drawOneFor(u,target.id,2);u.notice=(target.name||'Player')+' drew '+got+' cards and was skipped.';
+  const penalty=u.negativeMode?4:2;const got=drawOneFor(u,target.id,penalty);u.notice=(target.name||'Player')+' drew '+got+' cards and was skipped.'+(u.negativeMode?' NEGATIVE MODE changed +2 into +4.':'');
   next(u,2);
  }else if(card.v==='draw4'){
   const playerCount=u.playerIds.length;
@@ -136,18 +149,23 @@ function act(g,pid,a){
   const targetId=u.playerIds[targetIndex];
   const target=g.players.find(p=>p.id===targetId);
   let got=0;
-  while(got<4&&u.hands[targetId]&&u.hands[targetId].length<15){
+  const penalty=u.negativeMode?6:4;
+  while(got<penalty&&u.hands[targetId]&&u.hands[targetId].length<15){
    const drawn=drawOneFor(u,targetId,1);
    if(!drawn)break;
    got+=drawn;
   }
   const blocked=4-got;
-  u.notice=(target?.name||'Next player')+' automatically accepted +4 and drew '+got+' card'+(got===1?'':'s')+'. Their turn is skipped.';
+  u.notice=(target?.name||'Next player')+' automatically accepted +'+penalty+' and drew '+got+' card'+(got===1?'':'s')+'. Their turn is skipped.';
   if(blocked)u.notice+=' '+blocked+' card'+(blocked===1?' was':'s were')+' not drawn because of the 15-card limit or an empty deck.';
   u.lastAction=name+' played Wild Draw Four. '+u.notice;
   u.turn=(targetIndex+u.direction+playerCount)%playerCount;
   u.deadline=Date.now()+30000;
   u.drawn=null;
+ }else if(card.v==='plusone'){
+  let total=0;for(const playerId of u.playerIds)total+=drawOneFor(u,playerId,1);
+  u.notice='EVERYONE DRAWS +1! '+total+' card'+(total===1?'':'s')+' distributed around the table.';
+  if(!bonusTurn)next(u);else{u.deadline=Date.now()+30000;u.drawn=null;}
  }else if(card.v==='recycle'){
   const count=hand.length;
   u.deck.push(...hand.splice(0));
@@ -188,10 +206,14 @@ function render(g,me,owner){
  const u=g.uno;
  if(!u){
   const joined=g.players.some(p=>p.id===me),full=g.players.length>=g.maxPlayers;
- const guide=[['0–9','NUMBER','Match the current color or the same number/symbol.'],['skip','SKIP','The next player loses their turn.'],['reverse','REVERSE','Changes the direction of play.'],['draw2','DRAW TWO','The next player draws 2 cards and loses their turn.'],['wild','WILD','Choose any color. No penalty.'],['draw4','WILD DRAW FOUR','Choose a color. The next player automatically draws 4 and loses their turn.'],['swap','SWITCH HANDS','Choose a color and a player. Exchange your entire hands.'],['shuffle','SHUFFLE HANDS','Choose a color. All hands are collected, shuffled and dealt again.'],['recycle','RECYCLE','Put the rest of your hand at the bottom of the draw pile, then draw the same number of new cards.'],['extra','EXTRA TURN','Play one more card immediately before the turn moves on.']];
+ const guide=[['0–9','NUMBER','Match the current color or the same number/symbol.'],['skip','SKIP','The next player loses their turn.'],['reverse','REVERSE','Changes the direction of play.'],['draw2','DRAW TWO','The next player draws 2 cards and loses their turn.'],['wild','WILD','Choose any color. No penalty.'],['draw4','WILD DRAW FOUR','Choose a color. The next player automatically draws 4 and loses their turn.'],['swap','SWITCH HANDS','Choose a color and a player. Exchange your entire hands.'],['shuffle','SHUFFLE HANDS','Choose a color. All hands are collected, shuffled and dealt again.'],['recycle','RECYCLE','Put the rest of your hand at the bottom of the draw pile, then draw the same number of new cards.'],['extra','EXTRA TURN','Play one more card immediately before the turn moves on.'],['negative','NEGATIVE CARD','When drawn, toggles the whole table between normal and negative card effects.'],['plusone','EVERYONE +1','When played, every player including you draws one card.']];
+ const packSettings=g.unoPacks||{};
+ const packRows=[['negative','Negative Pack','Adds one Negative card. Drawing it switches the whole table between normal and evil card effects.'],['extraColors','Four New Colors','Adds purple, orange, pink and cyan cards.'],['plusOneAll','Everyone +1','Adds exactly one card. Playing it makes every player draw one card.']];
+ const packageUI='<section class="uno-pack-settings"><div class="uno-guide-heading"><div><span class="uno-overline">HOST GAME SETTINGS</span><h4>CARD PACKAGES</h4><p>Optional packs · disabled by default · locked when the game starts.</p></div></div>'+packRows.map(([key,name,desc])=>'<div class="uno-pack-row"><div><b>'+name+'</b><p>'+desc+'</p></div><button class="uno-pack-toggle '+(packSettings[key]?'on':'')+'" data-uno-pack="'+key+'" '+(!owner?'disabled':'')+'>'+(packSettings[key]?'ON':'OFF')+'</button></div>').join('')+'</section>';
  const cardGuide='<section class="uno-card-guide"><div class="uno-guide-heading"><div><span class="uno-overline">BEFORE THE ROUND STARTS</span><h4>UNO CARD GUIDE</h4><p>Learn every card effect before you play.</p></div><span class="uno-guide-total">'+guide.length+' CARD TYPES</span></div><div class="uno-guide-grid">'+guide.map(([v,name,desc])=>'<article class="uno-guide-card"><div class="uno-guide-symbol '+(v==='wild'||v==='draw4'?'wild':'')+'">'+(v==='0–9'?'0–9':SYMBOL[v]||'✦')+'</div><div><b>'+name+'</b><p>'+desc+'</p></div></article>').join('')+'</div><p class="uno-guide-rule">Rules: maximum 15 cards per player · one card per normal turn · one draw per turn · +4 is automatic and cannot be challenged.</p></section>';
-  return '<section class="uno-app"><header class="uno-header"><div><span class="uno-overline">CHATAPP2 ARCADE / CARD GAME</span><h2>UNO</h2><p>One card at a time. Last card wins.</p></div><div class="uno-header-count">'+g.players.length+' <small>/ '+g.maxPlayers+' PLAYERS</small></div></header><section class="uno-lobby"><div class="uno-lobby-icon">UNO</div><h3>'+(owner?'Your table is ready':'UNO table lobby')+'</h3><p>'+(owner?(full?'All seats are filled. Start the game when ready.':'Waiting for '+(g.maxPlayers-g.players.length)+' more players to join.'):'Join the table or watch when the game starts.')+'</p><div class="uno-lobby-players">'+g.players.map(p=>'<div class="uno-lobby-player"><span>'+esc((p.name||'?').slice(0,1).toUpperCase())+'</span><b>'+esc(p.name)+'</b>'+(p.id===g.hostId?'<small>HOST</small>':'')+'</div>').join('')+'</div>'+cardGuide+'<div class="uno-lobby-actions">'+(!joined&&!full?'<button class="uno-btn primary" id="gameJoin">Join game</button>':'')+(owner?'<button class="uno-btn primary" id="gameStart" '+(!full?'disabled':'')+'>Start UNO</button><button class="uno-btn quiet" id="gameQuit">Close table</button>':'')+'</div></section></section>';
+  return '<section class="uno-app"><header class="uno-header"><div><span class="uno-overline">CHATAPP2 ARCADE / CARD GAME</span><h2>UNO</h2><p>One card at a time. Last card wins.</p></div><div class="uno-header-count">'+g.players.length+' <small>/ '+g.maxPlayers+' PLAYERS</small></div></header><section class="uno-lobby"><div class="uno-lobby-icon">UNO</div><h3>'+(owner?'Your table is ready':'UNO table lobby')+'</h3><p>'+(owner?(full?'All seats are filled. Start the game when ready.':'Waiting for '+(g.maxPlayers-g.players.length)+' more players to join.'):'Join the table or watch when the game starts.')+'</p><div class="uno-lobby-players">'+g.players.map(p=>'<div class="uno-lobby-player"><span>'+esc((p.name||'?').slice(0,1).toUpperCase())+'</span><b>'+esc(p.name)+'</b>'+(p.id===g.hostId?'<small>HOST</small>':'')+'</div>').join('')+'</div>'+packageUI+cardGuide+'<div class="uno-lobby-actions">'+(!joined&&!full?'<button class="uno-btn primary" id="gameJoin">Join game</button>':'')+(owner?'<button class="uno-btn primary" id="gameStart" '+(!full?'disabled':'')+'>Start UNO</button><button class="uno-btn quiet" id="gameQuit">Close table</button>':'')+'</div></section></section>';
  }
+ COLORS=BASE_COLORS.concat(g.unoPacks?.extraColors?EXTRA_COLORS:[]);
  const myIndex=g.players.findIndex(p=>p.id===me);
  const active=g.players[u.turn],myTurn=active?.id===me&&g.status==='playing';
  const hand=u.hands[me]||[],remain=Math.max(0,Math.ceil((u.deadline-Date.now())/1000));
@@ -209,13 +231,14 @@ function render(g,me,owner){
  const targetOptions=g.players.filter(p=>p.id!==me).map(p=>'<option value="'+p.id+'">'+esc(p.name)+'</option>').join('');
  const cardBack='<div class="uno-deck-back"><span>UNO</span></div>';
  const myTurnLabel=g.status==='finished'?'GAME OVER':myTurn?'YOUR TURN':(active?.name||'')+'’S TURN';
- const center='<div class="uno-center"><div class="uno-deck-area"><span class="uno-small-label">DRAW PILE</span><button class="uno-deck-button" data-uno-draw '+(!myTurn||u.drawn||hand.length>=15?'disabled':'')+'>'+cardBack+'<small>'+u.deck.length+' left</small></button></div><div class="uno-discard-area"><span class="uno-small-label">CURRENT CARD</span>'+cardHTML(top(u))+'<span class="uno-active-color '+u.color+'"><i></i>'+u.color.toUpperCase()+'</span></div><div class="uno-turn-info"><div class="uno-direction">'+(u.direction===1?'↻':'↺')+'</div><strong>'+myTurnLabel+'</strong><span class="uno-clock '+(remain<=8?'urgent':'')+'">'+remain+'s</span><div class="uno-turn-hint"><b>WHAT HAPPENED?</b><span>'+esc(u.notice||'Match the color, number or symbol.')+'</span></div></div></div>';
+ const modeChip=u.negativeMode?'<span class="uno-mode-chip negative">☠ NEGATIVE MODE</span>':'<span class="uno-mode-chip">NORMAL MODE</span>';
+ const center='<div class="uno-center"><div class="uno-deck-area"><span class="uno-small-label">DRAW PILE</span><button class="uno-deck-button" data-uno-draw '+(!myTurn||u.drawn||hand.length>=15?'disabled':'')+'>'+cardBack+'<small>'+u.deck.length+' left</small></button></div><div class="uno-discard-area"><span class="uno-small-label">CURRENT CARD</span>'+cardHTML(top(u))+'<span class="uno-active-color '+u.color+'"><i></i>'+u.color.toUpperCase()+'</span></div><div class="uno-turn-info">'+modeChip+'<div class="uno-direction">'+(u.direction===1?'↻':'↺')+'</div><strong>'+myTurnLabel+'</strong><span class="uno-clock '+(remain<=8?'urgent':'')+'">'+remain+'s</span><div class="uno-turn-hint"><b>WHAT HAPPENED?</b><span>'+esc(u.notice||'Match the color, number or symbol.')+'</span></div></div></div>';
  const special='';
  const catchUI='';
  const actionLog='<div class="uno-activity"><span class="activity-dot"></span>'+esc(u.lastAction||'Game is live')+'</div>';
  const pendingCard=hand.find(c=>c.id===pendingWildCardId);
  const wildHelp=pendingCard?.v==='draw4'?'WILD DRAW FOUR · Choose the next color. The next player automatically draws 4 cards and loses their turn.':pendingCard?.v==='swap'?'SWITCH HANDS · Choose the next color, then choose a player. You exchange your entire hand with theirs.':pendingCard?.v==='shuffle'?'SHUFFLE HANDS · Choose the next color. Every player’s hand is collected, shuffled and dealt out again.': 'WILD · Choose the next color. No cards are drawn and no turn is skipped.';
- const wildOverlay=pendingWildCardId?'<div class="uno-color-overlay"><div class="uno-color-dialog"><span class="uno-overline">COLOR-CHANGING CARD</span><h3>Choose the next color</h3><div class="uno-wild-explain">'+esc(wildHelp)+'</div><div class="uno-color-options">'+COLORS.map(c=>'<button class="uno-color-choice '+c+'" data-uno-color="'+c+'"><i></i>'+c.toUpperCase()+'</button>').join('')+'</div><label class="uno-swap-choice" '+(pendingCard?.v==='swap'?'':'hidden')+'>Choose who receives your hand<select data-uno-target>'+targetOptions+'</select></label><button class="uno-btn quiet" data-uno-cancel-color>Cancel</button></div></div>':'';
+ const wildOverlay=pendingWildCardId?'<div class="uno-color-overlay"><div class="uno-color-dialog"><span class="uno-overline">COLOR-CHANGING CARD</span><h3>Choose the next color</h3><div class="uno-wild-explain">'+esc(wildHelp)+'</div><div class="uno-color-options">'+COLORS.map(c=>'<button class="uno-color-choice '+c+'" style="--choice-color:'+COLOR_HEX[c]+'" data-uno-color="'+c+'"><i></i>'+c.toUpperCase()+'</button>').join('')+'</div><label class="uno-swap-choice" '+(pendingCard?.v==='swap'?'':'hidden')+'>Choose who receives your hand<select data-uno-target>'+targetOptions+'</select></label><button class="uno-btn quiet" data-uno-cancel-color>Cancel</button></div></div>':'';
  
  const canEndTurn=myTurn&&(!!u.drawn||hand.length>=15);
  const winnerNotice=g.status==='finished'?'<div class="uno-winner-banner">🏆 '+esc(g.announcement||'Game over')+'</div>':'';
