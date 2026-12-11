@@ -137,9 +137,9 @@ function act(g,pid,a){
  const oldColor=u.color;
  const hadColor=hand.some((c,j)=>j!==i&&(c.c===oldColor||c.c==='wild'));
  const name=g.players.find(p=>p.id===pid)?.name||'Player';
+ const beforeCounts=Object.fromEntries(g.players.map(p=>[p.id,u.hands[p.id]?.length||0]));
  hand.splice(i,1);u.discard.push(card);u.color=card.c==='wild'?a.color:card.c;
  u.drawn=null;u.lastAction=name+' played '+(LABEL[card.v]||card.v)+'.';
- const beforeCounts=Object.fromEntries(g.players.map(p=>[p.id,u.hands[p.id]?.length||0]));
  if(card.v==='swap'){
   swapHands(u,pid,a.target);
   u.notice=name+' swapped their entire hand pile with '+(g.players.find(p=>p.id===a.target)?.name||'a player')+'.';
