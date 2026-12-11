@@ -73,12 +73,13 @@ function start(g){
 }
 function swapHands(u,pid,target){
  if(!u.hands[target]||target===pid)return false;
- [u.hands[pid],u.hands[target]]=[u.hands[target],u.hands[pid]];return true;
+ [u.hands[pid],u.hands[target]]=[u.hands[target],u.hands[pid]];
+ if(u.hands[pid].length===15)ensureCoverage(u,pid);if(u.hands[target].length===15)ensureCoverage(u,target);return true;
 }
 function shuffleHands(u){
  const all=pickShuffle(u.playerIds.flatMap(id=>u.hands[id]));
  const each=Math.floor(all.length/u.playerIds.length),extra=all.length%u.playerIds.length;let at=0;
- u.playerIds.forEach((id,i)=>{const n=each+(i<extra?1:0);u.hands[id]=all.slice(at,at+n);at+=n});
+ u.playerIds.forEach((id,i)=>{const n=each+(i<extra?1:0);u.hands[id]=all.slice(at,at+n);at+=n;if(u.hands[id].length===15)ensureCoverage(u,id)});
 }
 function finishIfEmpty(g,pid){
  if(g.uno.hands[pid]?.length===0){setWinner(g,pid);return true}return false;
@@ -139,7 +140,7 @@ function act(g,pid,a){
   u.deadline=Date.now()+30000;return true;
  }
  if(a.type==='pass'){
-  if(!u.drawn)return false;
+  if(!u.drawn&&hand.length<15)return false;
   u.lastAction=(g.players.find(p=>p.id===pid)?.name||'Player')+' ended the turn after drawing.';
   next(u);return true;
  }
@@ -231,7 +232,7 @@ function render(g,me,owner){
  const actionLog='<div class="uno-activity"><span class="activity-dot"></span>'+esc(u.lastAction||'Game is live')+'</div>';
  const wildOverlay=pendingWildCardId?'<div class="uno-color-overlay"><div class="uno-color-dialog"><span class="uno-overline">WILD CARD</span><h3>Choose the next color</h3><p>The color changes only because you played a Wild card.</p><div class="uno-color-options">'+COLORS.map(c=>'<button class="uno-color-choice '+c+'" data-uno-color="'+c+'"><i></i>'+c.toUpperCase()+'</button>').join('')+'</div><label class="uno-swap-choice" '+(hand.find(c=>c.id===pendingWildCardId)?.v==='swap'?'':'hidden')+'>Swap hands with<select data-uno-target>'+targetOptions+'</select></label><button class="uno-btn quiet" data-uno-cancel-color>Cancel</button></div></div>':'';
  const canUNO=hand.length===1&&u.pendingUno?.pid===me;
- const canEndTurn=myTurn&&!!u.drawn;
+ const canEndTurn=myTurn&&(!!u.drawn||hand.length>=15);
  const winnerNotice=g.status==='finished'?'<div class="uno-winner-banner">🏆 '+esc(g.announcement||'Game over')+'</div>':'';
  return '<section class="uno-app"><header class="uno-header"><div><span class="uno-overline">CHATAPP2 ARCADE / CARD GAME</span><h2>UNO</h2><p>Play one card, draw one card, outsmart the table.</p></div><div class="uno-header-right"><div class="uno-header-count">'+g.players.length+' <small>PLAYERS</small></div><div class="uno-turn-clock '+(remain<=8?'urgent':'')+'"><b>'+remain+'</b><small>SECONDS</small></div>'+(owner?'<button class="uno-btn quiet" id="gameQuit">Close</button>':'')+'</div></header><div class="uno-board"><div class="uno-board-caption"><span>YOUR VIEW</span><span>Turn direction '+(u.direction===1?'clockwise':'counter-clockwise')+'</span></div><div class="uno-opponents">'+seats+'</div>'+center+'<div class="uno-local-seat"><div class="uno-local-user"><span class="uno-avatar local">'+esc((g.players.find(p=>p.id===me)?.name||'You').slice(0,1).toUpperCase())+'</span><div><b>'+(g.players.find(p=>p.id===me)?.name==='You'?'You':esc(g.players.find(p=>p.id===me)?.name||'You'))+'</b><small>YOUR HAND · '+hand.length+'/15</small></div><button class="uno-btn uno-call" data-uno-call '+(!canUNO?'disabled':'')+'>UNO!</button>'+(canEndTurn?'<button class="uno-btn quiet" data-uno-pass>End turn</button>':'')+'</div><div class="uno-hand">'+cards+'</div><div class="uno-hand-footer"><span>'+(myTurn?'Your turn: play one matching card or draw exactly one.':u.pendingDraw4?.targetId===me?'Resolve the +4 card above.':'Waiting for '+esc(active?.name||'the next player'))+'</span><span>'+hand.length+' cards</span></div></div></div>'+winnerNotice+special+catchUI+actionLog+'<div class="uno-footer"><span>Maximum 15 cards · 30-second turns · no stacking</span><span>'+(owner?'You host this game':'Host: '+esc(g.players.find(p=>p.id===g.hostId)?.name||'Player'))+'</span></div>'+wildOverlay+'</section>';
 }
