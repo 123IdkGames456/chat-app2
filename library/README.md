@@ -1,16 +1,13 @@
-# ChatApp2 Image Library
+# ChatApp2 Media Library
 
-Put image files in this `library/` folder, then add each filename to `index.json`.
+Put image and video files anywhere inside this `library/` folder. Subfolders are supported.
 
-Example `index.json`:
+The ChatApp2 attachment picker automatically scans the public GitHub repository's `library/` folder and its subfolders. It does not need a JSON manifest or a manually maintained file list.
 
-```json
-[
-  "landscape.jpg",
-  "avatar-art.png"
-]
-```
+The picker uses the GitHub API only to discover filenames and folders. Previews and media uploads are loaded from the deployed website's own `/library/` paths, not from GitHub's file-download URLs.
 
-The website loads `index.json` and the image files from its own deployed site origin. The attachment picker displays the images in the Library tab. Selecting a Library image sends it through the same file-transfer flow as a device upload.
+Supported image types: PNG, JPG/JPEG, GIF, WebP, AVIF, BMP and SVG.
 
-Supported image formats depend on the browser. Keep each image below the chat's 20 MB file limit.
+Supported video types: MP4, WebM, MOV, M4V and OGV.
+
+Files need to be committed to the repository and deployed to the website before they appear in the picker. Keep individual files below the chat's 20 MB attachment limit.
