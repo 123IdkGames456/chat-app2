@@ -189,6 +189,16 @@
 #gameDock .uno-live-menus .uno-menu{margin:0}
 @media(max-width:700px){#gameDock .uno-live-menus{grid-template-columns:1fr}#gameDock .uno-menu>summary{align-items:flex-start;flex-wrap:wrap}#gameDock .uno-menu>summary span{width:100%;text-align:left;margin-left:0}}
 </style>
+
+<style>
+.attach-popover.library-view{background:#0009;pointer-events:auto;backdrop-filter:blur(3px)}
+.attach-popover.library-view .attach-popover-panel{left:50%!important;top:50%!important;bottom:auto!important;transform:translate(-50%,-50%);width:min(900px,calc(100vw - 32px));max-height:min(88dvh,850px);padding:20px;border-radius:20px;overflow:auto}
+.attach-popover.library-view .library-grid{grid-template-columns:repeat(auto-fill,minmax(145px,1fr));max-height:62dvh;gap:12px}
+.attach-popover.library-view .library-item img,.attach-popover.library-view .library-item video{aspect-ratio:4/3}
+.attach-popover.library-view .library-head{margin:0 0 16px;align-items:center;flex-direction:row}
+.attach-popover.library-view .attach-tabs{margin:0}
+@media(max-width:560px){.attach-popover.library-view .attach-popover-panel{padding:13px;width:calc(100vw - 20px)}.attach-popover.library-view .library-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:64dvh}}
+</style>
 </head>
 <body>
 <div class="app">
@@ -245,7 +255,7 @@ function resetSettings(){state.settings={textSize:13,wordSpacing:0,lineSpacing:1
 function previewTheme(){state.themeConfig={mode:$('themeMode').value,colors:[1,2,3,4].map(i=>$('themeColor'+i).value),direction:$('themeDirection').value};applyThemeBackground()}
 function applyThemeBackground(){const t=state.themeConfig,c=t.colors;let bg=c[0];if(t.mode==='gradient')bg='linear-gradient('+t.direction+','+c[0]+','+c[1]+')';if(t.mode==='four')bg='linear-gradient('+t.direction+','+c[0]+' 0%, '+c[1]+' 25%, '+c[2]+' 50%, '+c[3]+' 75%, '+c[3]+' 100%)';if(t.mode==='image'&&state.themeImage){document.body.style.backgroundColor='#101116';document.body.style.backgroundImage='linear-gradient(#10111655,#10111655),url("'+state.themeImage+'")';document.body.style.backgroundPosition='center';document.body.style.backgroundSize='cover';document.body.style.backgroundAttachment='fixed';return}document.body.style.background=bg}
 function positionAttachPopover(){const r=$('attachBtn').getBoundingClientRect(),p=$('attachPopoverPanel');p.classList.remove('library-open');const w=205;let left=Math.max(12,Math.min(r.left,innerWidth-w-12));p.style.left=left+'px';p.style.bottom=Math.max(12,innerHeight-r.top+8)+'px';p.style.top='auto'}function openAttach(){ $('attachChoices').hidden=false;$('attachLibrary').hidden=true;positionAttachPopover();$('attachModal').classList.add('show')}
-function openLibrary(){state.libraryTab='image';$('attachChoices').hidden=true;$('attachLibrary').hidden=false;$('attachPopoverPanel').classList.add('library-open');const r=$('attachBtn').getBoundingClientRect();const w=Math.min(390,innerWidth-24);$('attachPopoverPanel').style.left=Math.max(12,Math.min(r.left,innerWidth-w-12))+'px';$('attachPopoverPanel').style.bottom=Math.max(12,innerHeight-r.top+8)+'px';renderLibraryTabs();if(state.libraryLoaded)renderLibraryGrid();else loadLibrary()}
+function openLibrary(){state.libraryTab='image';$('attachChoices').hidden=true;$('attachLibrary').hidden=false;$('attachPopoverPanel').classList.add('library-open');$('attachModal').classList.add('library-view');$('attachPopoverPanel').style.left='50%';$('attachPopoverPanel').style.top='50%';$('attachPopoverPanel').style.bottom='auto';$('attachPopoverPanel').style.transform='translate(-50%,-50%)';renderLibraryTabs();if(state.libraryLoaded)renderLibraryGrid();else loadLibrary()}
 function switchLibraryTab(tab){state.libraryTab=tab;renderLibraryTabs();renderLibraryGrid()}
 function renderLibraryTabs(){$('[data-library-tab="image"]').classList.toggle('active',state.libraryTab==='image');$('[data-library-tab="video"]').classList.toggle('active',state.libraryTab==='video')}
 function libraryUrl(item){return new URL('./library/'+item.path.split('/').map(encodeURIComponent).join('/'),document.baseURI).href}
@@ -312,7 +322,7 @@ $('settingsBtn').onclick=()=>openSettings();$('closeSettings').onclick=()=>$('se
 ['settingTextSize','settingWordSpacing','settingLineSpacing'].forEach(id=>$(id).oninput=previewSettings);$('settingWrap').onchange=previewSettings;
 ['themeMode','themeColor1','themeColor2','themeColor3','themeColor4','themeDirection'].forEach(id=>$(id).addEventListener('input',previewTheme));
 $('chooseThemeImage').onclick=()=>$('themeImageInput').click();$('themeImageInput').onchange=async e=>{const f=e.target.files?.[0];if(!f)return;const data=await resizeImage(f,1600);if(!data)return toast('Could not load that image');state.themeImage=data;$('themeImageLabel').textContent=f.name;$('themeMode').value='image';previewTheme();e.target.value=''};
-$('openLibraryChoice').onclick=openLibrary;$('openDeviceChoice').onclick=()=>{$('attachModal').classList.remove('show');$('fileInput').click()};$('libraryBack').onclick=()=>{$('attachLibrary').hidden=true;$('attachChoices').hidden=false;$('attachPopoverPanel').classList.remove('library-open');positionAttachPopover()};document.querySelectorAll('[data-library-tab]').forEach(b=>b.onclick=()=>switchLibraryTab(b.dataset.libraryTab));$('cancelVideoPreview').onclick=closeVideoPreview;$('sendVideoPreview').onclick=()=>{const i=state.previewLibraryIndex;if(i!==null)sendLibraryItem(i)};
+$('openLibraryChoice').onclick=openLibrary;$('openDeviceChoice').onclick=()=>{$('attachModal').classList.remove('show');$('fileInput').click()};$('libraryBack').onclick=()=>{$('attachLibrary').hidden=true;$('attachChoices').hidden=false;$('attachPopoverPanel').classList.remove('library-open');$('attachModal').classList.remove('library-view');$('attachPopoverPanel').style.transform='';positionAttachPopover()};$('attachModal').addEventListener('click',e=>{if(e.target===$('attachModal')){$('attachModal').classList.remove('show','library-view');$('attachPopoverPanel').style.transform=''}});document.querySelectorAll('[data-library-tab]').forEach(b=>b.onclick=()=>switchLibraryTab(b.dataset.libraryTab));$('cancelVideoPreview').onclick=closeVideoPreview;$('sendVideoPreview').onclick=()=>{const i=state.previewLibraryIndex;if(i!==null)sendLibraryItem(i)};
 $('aboutBtn').onclick=()=>$('aboutModal').classList.add('show');$('closeAbout').onclick=()=>$('aboutModal').classList.remove('show');
 $('networkBtn').onclick=()=>$('connectionModal').classList.add('show');$('closeConnection').onclick=()=>$('connectionModal').classList.remove('show');
 
