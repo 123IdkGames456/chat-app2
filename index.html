@@ -330,7 +330,7 @@ function startClientPeer(){
  try{peer=new Peer(undefined,peerOptions())}catch(e){logNetworkEvent('Could not create PeerJS client: '+(e?.message||e));status('Could not start peer connection');scheduleConnectionRetry(3000);return}
  state.peer=peer;
  peer.on('open',async()=>{if(peer!==state.peer)return;logNetworkEvent('PeerJS signaling connected; client ID: '+peer.id);state.hostConnecting=false;await publishSupabasePresence();refreshSupabasePresence()});
- peer.on('connection',c=>{if(state.isHost)attachConnection(c,true);else{logNetworkEvent('Ignored incoming connection because this device is not the room host');try{c.close()}catch(e){}}});
+ peer.on('connection',c=>{if(state.isHost||c.metadata?.roomJoin)attachConnection(c,true);else{logNetworkEvent('Ignored unexpected incoming connection from '+c.peer);try{c.close()}catch(e){}}});
  wirePeerEvents(peer);
 }
 function connectToHost(){
@@ -341,7 +341,7 @@ function connectToHost(){
  if(current&&!current.open){try{current.close()}catch(e){}if(state.connections.get(hostId)===current)state.connections.delete(hostId)}
  try{
   state.hostConnecting=true;logNetworkEvent('Connecting to presence-discovered host '+hostId+' from '+state.peer.id);status('Connecting to room host…');
-  const c=state.peer.connect(hostId,{reliable:true,metadata:{user:publicUser()}});attachConnection(c,false);
+  const c=state.peer.connect(hostId,{reliable:true,metadata:{user:publicUser(),roomJoin:true}});attachConnection(c,false);
   const timeout=setTimeout(()=>{if(!c.open){logNetworkEvent('Room connection timed out after 25 seconds; ICE mode='+(state.relayOnly?'TURN relay only':'all candidates'));state.hostConnecting=false;if(state.connections.get(hostId)===c)state.connections.delete(hostId);try{c.close()}catch(e){}restartClientIceMode('No WebRTC data channel was established')}},25000);
   c.on('open',()=>{clearTimeout(timeout);if(state.connectionRetryTimer){clearTimeout(state.connectionRetryTimer);state.connectionRetryTimer=null}state.hostConnecting=false;logNetworkEvent('Room data channel is open; host connection established');updateStatus()});
   c.on('close',()=>{clearTimeout(timeout);state.hostConnecting=false;logNetworkEvent('Room data channel closed by remote peer');if(!state.isHost)scheduleConnectionRetry(1000)});
@@ -379,7 +379,7 @@ function refreshSupabasePresence(){
  if(!host){state.hostPeerId=null;state.isHost=false;state.hostConnecting=false;status('Waiting for room members…');return}
  state.hostPeerId=host.peerId;state.isHost=host.sessionId===state.supabaseSessionId;state.users.clear();
  for(const entry of peers){const u=entry.user||{};state.users.set(entry.peerId,{id:entry.peerId,name:u.name||'Guest',avatar:u.avatar||''})}
- if(previousHost&&previousHost!==state.hostPeerId){const old=state.connections.get(previousHost);if(old){try{old.close()}catch(e){}state.connections.delete(previousHost)}state.hostConnecting=false;logNetworkEvent('Room host changed to '+state.hostPeerId)}
+ if(wasHost&&!state.isHost){for(const c of state.connections.values())try{c.close()}catch(e){}state.connections.clear();state.hostConnecting=false;logNetworkEvent('This device handed host connections over to '+state.hostPeerId)}else if(previousHost&&previousHost!==state.hostPeerId){const old=state.connections.get(previousHost);if(old){try{old.close()}catch(e){}state.connections.delete(previousHost)}state.hostConnecting=false;logNetworkEvent('Room host changed to '+state.hostPeerId)}
  if(wasHost!==state.isHost)logNetworkEvent(state.isHost?'This device was elected room host by Supabase Presence':'Another room member is the host');
  renderPeople();if(!state.isHost&&state.peer?.id)connectToHost();else if(state.isHost)updateStatus();
 }
