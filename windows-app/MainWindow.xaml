@@ -18,12 +18,12 @@
                     <Button x:Name="FindButton" Content="Find nearby PCs" Click="Find_Click"/>
                     <TextBlock Text="NEARBY DEVICES" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" Margin="5,18,0,7"/>
                 </StackPanel>
-                <ListBox x:Name="DevicesList" Background="#20232D" Foreground="{StaticResource TextBrush}" BorderBrush="#343846"
-                         DisplayMemberPath="Name" SelectionChanged="DevicesList_SelectionChanged"/>
                 <StackPanel DockPanel.Dock="Bottom">
                     <Button x:Name="ConnectButton" Content="Connect to selected PC" Click="Connect_Click" IsEnabled="False"/>
                     <TextBlock x:Name="StatusText" Text="Not connected" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="5,12,5,0"/>
                 </StackPanel>
+                <ListBox x:Name="DevicesList" Background="#20232D" Foreground="{StaticResource TextBrush}" BorderBrush="#343846"
+                         DisplayMemberPath="Name" SelectionChanged="DevicesList_SelectionChanged"/>
             </DockPanel>
         </Border>
         <Border Grid.Column="1" Background="{StaticResource PanelBrush}" CornerRadius="14" Padding="14">
