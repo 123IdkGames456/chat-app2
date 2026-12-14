@@ -66,7 +66,7 @@ function setWinner(g,pid){
 }
 function start(g){
  COLORS=BASE_COLORS.slice();
- const deck=makeDeck(g.players.length,packs),hands={};
+ const deck=makeDeck(g.players.length),hands={};
  g.players.forEach(p=>hands[p.id]=deck.splice(0,7));
  let first=deck.shift();
  while(first&&(first.c==='wild'||['skip','reverse','draw2'].includes(first.v))){deck.push(first);first=deck.shift()}
@@ -96,6 +96,7 @@ function act(g,pid,a){
  if(g.players[u.turn]?.id!==pid)return false;
  if(a.type==='draw'){
   if(u.drawn||hand.length>=15)return false;
+  const before=hand.length;
   const got=drawOneFor(u,pid,1);
   u.drawn=got?(hand.length>before?hand[hand.length-1].id:'none'):'none';
   u.notice=got?'Drew one card. You may play that card if it matches, or end your turn.':'The hand limit is 15 cards or the draw pile is empty.';
@@ -206,8 +207,8 @@ function render(g,me,owner){
  ]}];
  const cardGuide='<details class="uno-menu"><summary>📖 UNO CARD GUIDE <span>Every card and its effects</span></summary><div class="uno-menu-content">'+guideGroups.map(group=>'<section class="uno-guide-group"><h4>'+group.title+'</h4><div class="uno-guide-grid">'+group.items.map(([name,desc])=>'<article class="uno-guide-card"><div><b>'+name+'</b><p>'+desc+'</p></div></article>').join('')+'</div></section>').join('')+'<p class="uno-guide-rule">Global rules: maximum 15 cards per player · one card per turn · one draw per turn · drawing a card lets you play only that drawn card or end your turn · +4 is automatic and cannot be challenged.</p></div></details>';
  if(!u){
-  const joined=g.players.some(p=>p.id===me),full=g.players.length>=g.maxPlayers;
-  return '<section class="uno-app"><header class="uno-header"><div><span class="uno-overline">CHATAPP2 ARCADE / CARD GAME</span><h2>UNO</h2><p>One card at a time. Last card wins.</p></div><div class="uno-header-count">'+g.players.length+' <small>/ '+g.maxPlayers+' PLAYERS</small></div></header><section class="uno-lobby"><div class="uno-lobby-icon">UNO</div><h3>'+(owner?'Your table is ready':'UNO table lobby')+'</h3><p>'+(owner?(full?'All seats are filled. Start the game when ready.':'Waiting for '+(g.maxPlayers-g.players.length)+' more players to join.'):'Join the table or watch when the game starts.')+'</p><div class="uno-lobby-players">'+g.players.map(p=>'<div class="uno-lobby-player"><span>'+esc((p.name||'?').slice(0,1).toUpperCase())+'</span><b>'+esc(p.name)+'</b>'+(p.id===g.hostId?'<small>HOST</small>':'')+'</div>').join('')+'</div>'+'<div class="uno-lobby-menus">'+cardGuide+'</div><div class="uno-lobby-actions">'+(!joined&&!full?'<button class="uno-btn primary" id="gameJoin">Join game</button>':'')+(owner?'<button class="uno-btn primary" id="gameStart" '+(!full?'disabled':'')+'>Start UNO</button><button class="uno-btn quiet" id="gameQuit">Close table</button>':'')+'</div></section></section>';
+  const joined=g.players.some(p=>p.id===me),full=g.players.length>=g.maxPlayers,ready=g.players.length>=2;
+  return '<section class="uno-app"><header class="uno-header"><div><span class="uno-overline">CHATAPP2 ARCADE / CARD GAME</span><h2>UNO</h2><p>One card at a time. Last card wins.</p></div><div class="uno-header-count">'+g.players.length+' <small>/ '+g.maxPlayers+' PLAYERS</small></div></header><section class="uno-lobby"><div class="uno-lobby-icon">UNO</div><h3>'+(owner?'Your table is ready':'UNO table lobby')+'</h3><p>'+(owner?(ready?'At least 2 players have joined. Start UNO whenever you are ready.':'UNO needs at least 2 players to start.'):'Join the table or watch when the game starts.')+'</p><div class="uno-lobby-players">'+g.players.map(p=>'<div class="uno-lobby-player"><span>'+esc((p.name||'?').slice(0,1).toUpperCase())+'</span><b>'+esc(p.name)+'</b>'+(p.id===g.hostId?'<small>HOST</small>':'')+'</div>').join('')+'</div>'+'<div class="uno-lobby-menus">'+cardGuide+'</div><div class="uno-lobby-actions">'+(!joined&&!full?'<button class="uno-btn primary" id="gameJoin">Join game</button>':'')+(owner?'<button class="uno-btn primary" id="gameStart" '+(!ready?'disabled':'')+'>Start UNO</button><button class="uno-btn quiet" id="gameQuit">Close table</button>':'')+'</div></section></section>';
  }
  COLORS=BASE_COLORS.slice();
  const myIndex=g.players.findIndex(p=>p.id===me);
