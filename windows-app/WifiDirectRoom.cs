@@ -46,7 +46,7 @@ internal sealed class PeerConnection : IDisposable
     {
         socket = stream;
         this.keepAlive = keepAlive;
-        reader = new DataReader(stream.InputStream) { InputStreamOptions = InputStreamOptions.Partial };
+        reader = new DataReader(stream.InputStream);
         writer = new DataWriter(stream.OutputStream) { UnicodeEncoding = UnicodeEncoding.Utf8 };
     }
 
@@ -56,7 +56,7 @@ internal sealed class PeerConnection : IDisposable
     {
         if (closed) return;
         var bytes = JsonSerializer.SerializeToUtf8Bytes(packet);
-        if (bytes.Length > 12 * 1024 * 1024) throw new InvalidOperationException("Message is too large.");
+        if (bytes.Length > 16 * 1024 * 1024) throw new InvalidOperationException("Message is too large.");
         await writeLock.WaitAsync();
         try
         {
@@ -81,7 +81,7 @@ internal sealed class PeerConnection : IDisposable
                 var headerBytes = await reader.LoadAsync(4);
                 if (headerBytes < 4) break;
                 var length = reader.ReadInt32();
-                if (length < 1 || length > 12 * 1024 * 1024) break;
+                if (length < 1 || length > 16 * 1024 * 1024) break;
                 var loaded = await reader.LoadAsync((uint)length);
                 if (loaded < (uint)length) break;
                 var bytes = new byte[length];
