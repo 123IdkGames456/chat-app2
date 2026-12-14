@@ -1,0 +1,3 @@
+name = "chatapp2-turn-credentials"
+main = "worker.js"
+compatibility_date = "2026-12-14"
