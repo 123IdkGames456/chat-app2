@@ -263,6 +263,14 @@ public sealed class WifiDirectRoom : IDisposable
         try
         {
             var info = request.DeviceInformation;
+            if (!info.Pairing.IsPaired)
+            {
+                var pairing = await Application.Current.Dispatcher.InvokeAsync(
+                    async () => await info.Pairing.PairAsync()).Task.Unwrap();
+                if (pairing.Status != DevicePairingResultStatus.Paired &&
+                    pairing.Status != DevicePairingResultStatus.AlreadyPaired)
+                    throw new InvalidOperationException("Windows pairing was not completed: " + pairing.Status);
+            }
             var device = await Application.Current.Dispatcher.InvokeAsync(
                 async () => await WiFiDirectDevice.FromIdAsync(info.Id)).Task.Unwrap();
             if (device == null) throw new InvalidOperationException("Windows could not open the connecting device.");
