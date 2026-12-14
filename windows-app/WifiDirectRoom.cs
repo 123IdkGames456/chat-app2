@@ -167,7 +167,10 @@ public sealed class WifiDirectRoom : IDisposable
     {
         if (watcher?.Status == DeviceWatcherStatus.Started) return;
         discovered.Clear();
-        watcher = DeviceInformation.CreateWatcher(WiFiDirectDevice.GetDeviceSelector());
+        watcher = DeviceInformation.CreateWatcher(
+            WiFiDirectDevice.GetDeviceSelector(WiFiDirectDeviceSelectorType.AssociationEndpoint),
+            new[] { "System.Devices.Aep.CanPair", "System.Devices.Aep.IsPaired", "System.Devices.WiFiDirect.InformationElements" },
+            DeviceInformationKind.AssociationEndpoint);
         watcher.Added += (_, info) =>
         {
             lock (discovered) discovered[info.Id] = info;
@@ -234,8 +237,8 @@ public sealed class WifiDirectRoom : IDisposable
         var socket = new StreamSocket();
         try
         {
-            await socket.ConnectAsync(endpoint.RemoteHostName, Port);
             clientDevice = device;
+            await socket.ConnectAsync(endpoint.RemoteHostName, Port);
             var connection = new PeerConnection(socket, device) { Name = target.Name };
             hostConnection = connection;
             connection.PacketReceived += OnClientPacket;
