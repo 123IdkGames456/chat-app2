@@ -248,7 +248,8 @@ public sealed class WifiDirectRoom : IDisposable
         catch
         {
             socket.Dispose();
-            device.Dispose();
+            try { device.Dispose(); } catch { }
+            clientDevice = null;
             throw;
         }
     }
@@ -375,7 +376,6 @@ public sealed class WifiDirectRoom : IDisposable
         };
         if (isHost)
         {
-            FileReceived?.Invoke(new IncomingFile(file.Name, Convert.FromBase64String(packet.Data)));
             await BroadcastAsync(packet, null);
         }
         else if (hostConnection != null)
@@ -398,7 +398,13 @@ public sealed class WifiDirectRoom : IDisposable
     private void OnPeerClosed(PeerConnection peer)
     {
         lock (peerLock) peers.Remove(peer);
-        if (hostConnection == peer) hostConnection = null;
+        var wasHostConnection = hostConnection == peer;
+        if (wasHostConnection) hostConnection = null;
+        if (wasHostConnection && clientDevice != null)
+        {
+            try { clientDevice.Dispose(); } catch { }
+            clientDevice = null;
+        }
         PeerCountChanged?.Invoke(GetPeerCount());
         Log?.Invoke(peer.Name + " disconnected.");
     }
