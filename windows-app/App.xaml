@@ -1,0 +1,26 @@
+<Application x:Class="ChatApp2.WifiDirect.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             StartupUri="MainWindow.xaml">
+    <Application.Resources>
+        <SolidColorBrush x:Key="BackgroundBrush" Color="#101116"/>
+        <SolidColorBrush x:Key="PanelBrush" Color="#171920"/>
+        <SolidColorBrush x:Key="AccentBrush" Color="#9A7BFF"/>
+        <SolidColorBrush x:Key="TextBrush" Color="#F4F5F8"/>
+        <SolidColorBrush x:Key="MutedBrush" Color="#969BAA"/>
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="#28213F"/>
+            <Setter Property="Foreground" Value="#F4F5F8"/>
+            <Setter Property="BorderBrush" Value="#3B3458"/>
+            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="Margin" Value="3"/>
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="#20232D"/>
+            <Setter Property="Foreground" Value="#F4F5F8"/>
+            <Setter Property="BorderBrush" Value="#343846"/>
+            <Setter Property="Padding" Value="9"/>
+            <Setter Property="CaretBrush" Value="White"/>
+        </Style>
+    </Application.Resources>
+</Application>
