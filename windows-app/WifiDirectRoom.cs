@@ -31,6 +31,7 @@ internal sealed class WirePacket
 internal sealed class PeerConnection : IDisposable
 {
     private readonly StreamSocket socket;
+    private readonly IDisposable? keepAlive;
     private readonly DataReader reader;
     private readonly DataWriter writer;
     private readonly SemaphoreSlim writeLock = new(1, 1);
@@ -41,13 +42,15 @@ internal sealed class PeerConnection : IDisposable
     public event Action<PeerConnection, WirePacket>? PacketReceived;
     public event Action<PeerConnection>? Closed;
 
-    public PeerConnection(StreamSocket stream)
+    public PeerConnection(StreamSocket stream, IDisposable? keepAlive = null)
     {
         socket = stream;
+        this.keepAlive = keepAlive;
         reader = new DataReader(stream.InputStream) { InputStreamOptions = InputStreamOptions.Partial };
         writer = new DataWriter(stream.OutputStream) { UnicodeEncoding = UnicodeEncoding.Utf8 };
-        _ = ReadLoopAsync();
     }
+
+    public void Start() => _ = ReadLoopAsync();
 
     public async Task SendAsync(WirePacket packet)
     {
@@ -80,7 +83,7 @@ internal sealed class PeerConnection : IDisposable
                 var length = reader.ReadInt32();
                 if (length < 1 || length > 12 * 1024 * 1024) break;
                 var loaded = await reader.LoadAsync((uint)length);
-                if (loaded < length) break;
+                if (loaded < (uint)length) break;
                 var bytes = new byte[length];
                 reader.ReadBytes(bytes);
                 var packet = JsonSerializer.Deserialize<WirePacket>(bytes);
@@ -101,6 +104,7 @@ internal sealed class PeerConnection : IDisposable
         try { reader.Dispose(); } catch { }
         try { writer.Dispose(); } catch { }
         try { socket.Dispose(); } catch { }
+        try { keepAlive?.Dispose(); } catch { }
         Closed?.Invoke(this);
     }
 
@@ -121,6 +125,7 @@ public sealed class WifiDirectRoom : IDisposable
     private WiFiDirectAdvertisementPublisher? publisher;
     private WiFiDirectConnectionListener? connectionListener;
     private PeerConnection? hostConnection;
+    private WiFiDirectDevice? clientDevice;
     private bool isHost;
 
     public event Action<string>? Log;
@@ -230,10 +235,12 @@ public sealed class WifiDirectRoom : IDisposable
         try
         {
             await socket.ConnectAsync(endpoint.RemoteHostName, Port);
-            var connection = new PeerConnection(socket) { Name = target.Name };
+            clientDevice = device;
+            var connection = new PeerConnection(socket, device) { Name = target.Name };
             hostConnection = connection;
             connection.PacketReceived += OnClientPacket;
             connection.Closed += OnPeerClosed;
+            connection.Start();
             await connection.SendAsync(new WirePacket { Type = "hello", Id = localId, Name = localName });
             Log?.Invoke("Connected directly to " + target.Name + ".");
             PeerCountChanged?.Invoke(1);
@@ -286,9 +293,10 @@ public sealed class WifiDirectRoom : IDisposable
             }
         }
         sender.Dispose();
-        var connection = new PeerConnection(args.Socket);
+        var connection = new PeerConnection(args.Socket, device);
         connection.PacketReceived += OnHostPacket;
         connection.Closed += OnPeerClosed;
+        connection.Start();
         lock (peerLock) peers.Add(connection);
         Log?.Invoke("A nearby PC opened a chat connection.");
         PeerCountChanged?.Invoke(GetPeerCount());
@@ -430,5 +438,7 @@ public sealed class WifiDirectRoom : IDisposable
         StopHosting();
         hostConnection?.Dispose();
         hostConnection = null;
+        try { clientDevice?.Dispose(); } catch { }
+        clientDevice = null;
     }
 }
