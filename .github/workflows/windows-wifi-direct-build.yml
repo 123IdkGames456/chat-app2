@@ -1,0 +1,25 @@
+name: Windows Wi-Fi Direct app build
+
+on:
+  push:
+    paths:
+      - "windows-app/**"
+      - ".github/workflows/windows-wifi-direct-build.yml"
+  pull_request:
+    paths:
+      - "windows-app/**"
+      - ".github/workflows/windows-wifi-direct-build.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Restore
+        run: dotnet restore windows-app/ChatApp2.WifiDirect.csproj
+      - name: Build
+        run: dotnet build windows-app/ChatApp2.WifiDirect.csproj --no-restore --configuration Release
