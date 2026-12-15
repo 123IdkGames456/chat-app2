@@ -284,7 +284,7 @@ async function backupPost(data){const response=await fetch(SHEETS_BACKUP_URL,{me
 function backupMessageShape(msg){return {id:msg.id,username:msg.user?.name||'Unknown',device_id:msg.user?.id||'',pfp:msg.user?.avatar||'',message:msg.text||'',image:msg.file?.base64||'',edited:false,created_at:new Date(msg.time||Date.now()).toISOString()}}
 async function backupCompressVideo(data,sourceType){
  const sourceBlob=await (await fetch('data:'+(sourceType||'video/webm')+';base64,'+data)).blob();
- const targetChars=44000;
+ const targetChars=40000;
  const profiles=[{w:640,h:360,fps:12,v:90000,a:12000},{w:480,h:270,fps:10,v:55000,a:8000},{w:320,h:180,fps:8,v:30000,a:5000},{w:240,h:135,fps:6,v:16000,a:3000},{w:160,h:90,fps:4,v:8000,a:2000},{w:96,h:54,fps:2,v:3000,a:1000},{w:64,h:36,fps:1,v:1000,a:0}];
  let lastSize=0;
  for(const profile of profiles){
