@@ -25,3 +25,17 @@ ChatApp2 currently uses PeerJS Cloud for signaling and WebRTC for data. This opt
 If you use a custom domain for ChatApp2, add that exact origin to `ALLOWED_ORIGINS` in `worker.js` before deploying.
 
 The browser calls the Worker. The Worker uses server-side secrets to request temporary ICE credentials from Cloudflare. The permanent TURN key secret never reaches the browser.
+
+
+## Library image uploads
+
+The Library has an **Upload** tab and a **Refresh** button. The upload endpoint runs in this Worker so the GitHub token is never sent to browser code.
+
+1. Deploy this Worker from the `cloudflare/` folder with `npx wrangler deploy`.
+2. Add your fine-grained GitHub token as a Cloudflare Worker secret (do not put it in `index.html`):
+   `npx wrangler secret put GITHUB_UPLOAD_TOKEN`
+3. When prompted, paste the token. It needs **Contents: Read and write** access to only `123IdkGames456/chat-app2`.
+4. In `index.html`, set `LIBRARY_UPLOAD_API_URL` to your deployed Worker URL plus `/upload` (for example, `https://your-worker.your-account.workers.dev/upload`), then commit the change.
+5. Open the site, enter Library, and use **Upload**. Uploaded images are committed into `library/`; use **Refresh** to reload the file list from GitHub.
+
+The upload endpoint accepts image files only and limits each upload to 8 MB. It does not overwrite an existing filename. The token saved under GitHub Actions secrets is not automatically available to Cloudflare Workers; add it separately as the Worker secret above.
